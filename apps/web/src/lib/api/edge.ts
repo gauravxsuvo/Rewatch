@@ -51,7 +51,23 @@ export function addressHeaders(
   };
 }
 
+export class ApiAddressError extends Error {
+  constructor() {
+    // The value itself is not repeated: a setting put in the wrong field may be a secret.
+    super(
+      'API_INTERNAL_URL is not a web address. Set it to the full address of the API, e.g. https://api.rewatch.cc',
+    );
+    this.name = 'ApiAddressError';
+  }
+}
+
 /** Where the API is. Read when needed, so one image runs against any environment. */
 export function apiBaseUrl(env: Environment = process.env): string {
-  return (env.API_INTERNAL_URL ?? 'http://localhost:4000').replace(/\/+$/, '');
+  const raw = (env.API_INTERNAL_URL ?? 'http://localhost:4000').trim().replace(/\/+$/, '');
+  try {
+    if (/^https?:$/.test(new URL(raw).protocol)) return raw;
+  } catch {
+    // falls through
+  }
+  throw new ApiAddressError();
 }

@@ -183,6 +183,28 @@ describe('loadConfig', () => {
     });
   });
 
+  describe('email settings pasted from a .env file', () => {
+    it('lose their quotes (the platform keeps them as part of the value)', () => {
+      const config = loadConfig({
+        ...base,
+        EMAIL_FROM: '"Rewatch <no-reply@rewatch.cc>"',
+        EMAIL_DRIVER: 'smtp',
+        SMTP_URL: '"smtps://no-reply%40rewatch.cc:secret@smtp.zoho.in:465"',
+      });
+      expect(config.email.from).toBe('Rewatch <no-reply@rewatch.cc>');
+      expect(config.email.smtpUrl).toBe('smtps://no-reply%40rewatch.cc:secret@smtp.zoho.in:465');
+    });
+
+    it('must name an address as the sender', () => {
+      expect(loadConfig({ ...base, EMAIL_FROM: 'no-reply@rewatch.cc' }).email.from).toBe(
+        'no-reply@rewatch.cc',
+      );
+      for (const bad of ['Rewatch', 'Rewatch <>', 'Rewatch <no-reply>', 'a b c']) {
+        expect(() => loadConfig({ ...base, EMAIL_FROM: bad }), bad).toThrow(/EMAIL_FROM/);
+      }
+    });
+  });
+
   it('requires DATABASE_URL', () => {
     expect(() => loadConfig({})).toThrow(ConfigError);
   });

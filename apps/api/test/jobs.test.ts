@@ -67,7 +67,10 @@ describe('pg-boss job queue', () => {
 
     await worker.start();
     try {
-      await startWorkers(worker, createJobHandlers(services), { debug: () => {} });
+      await startWorkers(worker, createJobHandlers(services), {
+        debug: () => {},
+        error: () => {},
+      });
       await expect
         .poll(() => mail.sent.find((m) => m.to === user.email), { timeout: 15_000, interval: 200 })
         .toBeDefined();

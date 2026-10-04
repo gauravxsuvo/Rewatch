@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import Fastify, {
+  LogController,
   type FastifyInstance,
   type FastifyServerOptions,
   type RouteOptions,
@@ -100,6 +101,10 @@ export async function buildApp({
       typeof config.trustProxy === 'number'
         ? (_address: string, hop: number) => hop < (config.trustProxy as number)
         : config.trustProxy,
+    // The platform checks /v1/health every few seconds; two log lines each would bury everything else.
+    logController: new LogController({
+      disableRequestLogging: (request) => request.url === '/v1/health',
+    }),
     bodyLimit: BODY_LIMIT_BYTES,
     requestIdHeader: false,
     genReqId: (request) => sanitizeRequestId(request.headers['x-request-id']) ?? randomUUID(),
