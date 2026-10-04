@@ -6,7 +6,7 @@ it is the single source of truth for progress.
 
 ## Branches and commits
 
-- `main` is the latest work that has passed CI. Nothing is deployed from it directly.
+- `main` is the latest work that has passed CI. Nothing is deployed from it directly. It cannot be force-pushed or deleted (nor can `production` or a release tag); by convention it changes only through pull requests, and the Release workflow refuses to run unless CI passed on its latest commit.
 - Work on a branch (`feat/taste-dna`, `fix/login-throttle`), open a pull request into `main`,
   and let CI run. Pull requests are squash-merged, so **the title is what the changelog
   will say**, so write it as a [Conventional Commit](https://www.conventionalcommits.org/):

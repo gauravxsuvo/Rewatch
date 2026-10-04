@@ -15,7 +15,7 @@ permissions:
 jobs:
   check:
     name: Lint, types, tests, build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     services:
       postgres:
@@ -55,7 +55,7 @@ jobs:
 
   images:
     name: Container images build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
