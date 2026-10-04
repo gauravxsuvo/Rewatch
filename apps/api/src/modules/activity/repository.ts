@@ -280,11 +280,14 @@ export const activityRepository = {
     },
   ): Promise<ActivityRow[]> {
     const { viewerId, scope, verbs, kind, after, limit } = params;
+    // In a feed the probe names the follow row, not the user (the same id, by the join): tied to `f`, it
+    // can only run for people the viewer follows. Tied to `u`, the planner is free to probe every visible
+    // user first and filter to the followed ones afterwards, which it does on some statistics (3x the rows).
     const probe = sql`
       SELECT a.id, a.actor_id, a.verb, a.entity_id, a.media_id, a.scope, a.like_count,
              a.created_at, a.bumped_at
       FROM activities a
-      WHERE a.actor_id = u.id
+      WHERE a.actor_id = ${'feedOf' in scope ? sql`f.followee_id` : sql`u.id`}
         ${'activity' in scope ? sql`AND a.id = ${scope.activity}` : sql``}
         ${after ? sql`AND (a.bumped_at, a.id) < (${after.at}::timestamptz, ${after.id}::uuid)` : sql``}
         ${verbs ? sql`AND a.verb = ANY(${sql.param([...verbs])}::text[])` : sql``}
