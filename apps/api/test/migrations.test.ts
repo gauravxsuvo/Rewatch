@@ -56,3 +56,29 @@ describe('migrations', () => {
     expect(rows[0]!.updated_at.getUTCFullYear()).toBeGreaterThan(2000);
   });
 });
+
+describe('migrations started together', () => {
+  it('take turns: every instance succeeds and each migration is recorded once', async () => {
+    const racing = await createEmptyDatabase();
+    try {
+      const url = databaseUrl(racing);
+      // A deploy starts several containers at once, each running the migrations first.
+      await Promise.all([runMigrations(url), runMigrations(url), runMigrations(url)]);
+
+      const probe = new pg.Client({ connectionString: url });
+      await probe.connect();
+      try {
+        const { rows } = await probe.query<{ total: string; distinct: string }>(
+          `SELECT count(*) AS total, count(DISTINCT hash) AS distinct FROM drizzle.__drizzle_migrations`,
+        );
+        expect(Number(rows[0]!.total)).toBe(Number(rows[0]!.distinct));
+        const queues = await probe.query(`SELECT 1 FROM pgboss.queue WHERE name = 'auth.mail'`);
+        expect(queues.rowCount).toBe(1);
+      } finally {
+        await probe.end();
+      }
+    } finally {
+      await dropTestDatabase(racing);
+    }
+  });
+});

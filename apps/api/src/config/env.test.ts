@@ -27,6 +27,7 @@ describe('loadConfig', () => {
       NODE_ENV: 'production',
       EMAIL_DRIVER: 'smtp',
       SMTP_URL: 'smtps://user:pass@smtp.example.com:465',
+      STORAGE_DRIVER: 'local',
       PUBLIC_WEB_URL: 'https://rewatch.cc/',
     });
     expect(config.webOrigins).toEqual(['https://rewatch.cc', 'https://www.rewatch.cc']);
@@ -49,6 +50,7 @@ describe('loadConfig', () => {
       NODE_ENV: 'production',
       EMAIL_DRIVER: 'smtp',
       SMTP_URL: 'smtp://localhost:25',
+      STORAGE_DRIVER: 'local',
       SESSION_COOKIE_SECURE: 'false',
     });
     expect(config.session).toMatchObject({
@@ -73,6 +75,112 @@ describe('loadConfig', () => {
       expect(issues).toContain('PORT');
       expect(issues).toContain('WEB_ORIGINS');
     }
+  });
+
+  const production = {
+    ...base,
+    NODE_ENV: 'production',
+    EMAIL_DRIVER: 'smtp',
+    SMTP_URL: 'smtps://user:pass@smtp.example.com:465',
+  };
+  const bucket = {
+    S3_ENDPOINT: 'https://files.example.com',
+    S3_BUCKET: 'rewatch',
+    S3_ACCESS_KEY_ID: 'key',
+    S3_SECRET_ACCESS_KEY: 'secret',
+  };
+
+  describe('uploads', () => {
+    it('use local disk by default in development', () => {
+      expect(loadConfig(base).storage).toEqual({ driver: 'local', dir: '.data/uploads' });
+    });
+
+    it('use S3 as soon as a bucket is configured, preferring the in-cluster address', () => {
+      expect(loadConfig({ ...base, ...bucket }).storage).toEqual({
+        driver: 's3',
+        endpoint: 'https://files.example.com',
+        region: 'auto',
+        bucket: 'rewatch',
+        accessKeyId: 'key',
+        secretAccessKey: 'secret',
+        forcePathStyle: true,
+        prefix: '',
+      });
+      const internal = loadConfig({
+        ...base,
+        ...bucket,
+        S3_INTERNAL_ENDPOINT: 'http://storage:9000',
+        S3_FORCE_PATH_STYLE: 'false',
+        S3_PREFIX: '/preview/pr-4',
+      }).storage;
+      expect(internal).toMatchObject({
+        endpoint: 'http://storage:9000',
+        forcePathStyle: false,
+        prefix: 'preview/pr-4/',
+      });
+    });
+
+    it('name every missing S3 variable', () => {
+      const { S3_ACCESS_KEY_ID: _id, S3_ENDPOINT: _endpoint, ...partial } = bucket;
+      try {
+        loadConfig({ ...base, ...partial });
+        expect.unreachable();
+      } catch (error) {
+        const issues = (error as ConfigError).issues.join('\n');
+        expect(issues).toContain('S3_ACCESS_KEY_ID');
+        expect(issues).toContain('S3_ENDPOINT');
+        expect(issues).not.toContain('S3_BUCKET');
+      }
+    });
+
+    it('must survive a redeploy in production: S3, or an explicit choice of local disk', () => {
+      expect(() => loadConfig(production)).toThrow(/survive a redeploy/);
+      expect(loadConfig({ ...production, ...bucket }).storage.driver).toBe('s3');
+      expect(loadConfig({ ...production, STORAGE_DRIVER: 'local' }).storage.driver).toBe('local');
+    });
+  });
+
+  describe('running in one container', () => {
+    it('defaults the worker, the admin list and the starter catalog to off', () => {
+      expect(loadConfig(base)).toMatchObject({
+        runWorker: false,
+        adminEmails: [],
+        catalogBootstrap: false,
+        clientIp: { proxySecret: undefined, header: undefined },
+      });
+    });
+
+    it('reads them', () => {
+      const config = loadConfig({
+        ...base,
+        RUN_WORKER: 'true',
+        CATALOG_BOOTSTRAP: '1',
+        ADMIN_EMAILS: 'Me@Example.com, other@example.com, me@example.com',
+        PROXY_SECRET: 'x'.repeat(32),
+        CLIENT_IP_HEADER: 'CF-Connecting-IP',
+      });
+      expect(config).toMatchObject({
+        runWorker: true,
+        catalogBootstrap: true,
+        adminEmails: ['me@example.com', 'other@example.com'],
+        clientIp: { proxySecret: 'x'.repeat(32), header: 'cf-connecting-ip' },
+      });
+    });
+
+    it('rejects a short proxy secret, a bad header name and a bad admin address', () => {
+      expect(() => loadConfig({ ...base, PROXY_SECRET: 'short' })).toThrow(/PROXY_SECRET/);
+      expect(() => loadConfig({ ...base, CLIENT_IP_HEADER: 'not a header' })).toThrow(
+        /CLIENT_IP_HEADER/,
+      );
+      expect(() => loadConfig({ ...base, ADMIN_EMAILS: 'me@example.com, nope' })).toThrow(
+        /ADMIN_EMAILS/,
+      );
+    });
+
+    it('reports the version this build was cut as', () => {
+      expect(loadConfig(base).version).toMatch(/^\d+\.\d+\.\d+/);
+      expect(loadConfig({ ...base, APP_VERSION: '9.9.9' }).version).toBe('9.9.9');
+    });
   });
 
   it('requires DATABASE_URL', () => {

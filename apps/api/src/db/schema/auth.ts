@@ -35,6 +35,9 @@ export const users = pgTable(
     /** Set while a deletion is pending; the purge job erases the account after the grace period. */
     deletionRequestedAt: timestamptz(),
     lastActiveAt: timestamptz(),
+    /** When the person accepted the Terms and Privacy Policy, and which version (a date). */
+    termsAcceptedAt: timestamptz(),
+    termsVersion: text(),
     ...timestamps(),
   },
   (t) => [

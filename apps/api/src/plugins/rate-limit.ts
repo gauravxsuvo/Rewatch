@@ -1,11 +1,13 @@
 import rateLimit from '@fastify/rate-limit';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import { rateLimited } from '../lib/errors';
 
 export interface RateLimitOptions {
   max: number;
   windowMs: number;
+  /** The address a request is counted against (see `lib/client-ip.ts`). */
+  clientIp?: (request: FastifyRequest) => string;
 }
 
 /**
@@ -22,8 +24,8 @@ async function rateLimitPlugin(app: FastifyInstance, options: RateLimitOptions) 
     timeWindow: options.windowMs,
     // Keyed by client IP (runs before authentication, so floods are cut off
     // before any session lookup). Correct client IPs behind proxies depend on
-    // TRUST_PROXY — see ENVIRONMENT.md.
-    keyGenerator: (request) => request.ip,
+    // TRUST_PROXY and the client-IP settings — see ENVIRONMENT.md.
+    keyGenerator: (request) => (options.clientIp ? options.clientIp(request) : request.ip),
     errorResponseBuilder: (_request, context) => rateLimited(Math.ceil(context.ttl / 1000)),
   });
 }

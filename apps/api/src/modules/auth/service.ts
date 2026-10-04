@@ -5,6 +5,7 @@ import {
   type LoginNotice,
   type Me,
   type Session,
+  TERMS_VERSION,
 } from '@rewatch/contracts';
 import type { AppConfig } from '../../config/env';
 import type { Database, DbExecutor } from '../../db/client';
@@ -29,6 +30,7 @@ import {
   unauthenticated,
 } from '../../lib/errors';
 import { auditRepository, type AuditEntry } from '../audit/repository';
+import { promoteConfiguredAdmins } from './admins';
 import { isReservedUsername, passwordWeakness } from './policy';
 import { effectiveStatus, toMe, toSession, type ProfileIdentity } from './presenters';
 import { authRepository as repo } from './repository';
@@ -86,6 +88,10 @@ export function createAuthService({ db, config, jobs, identity }: AuthServiceDep
   const audit = (executor: DbExecutor, entry: AuditEntry) =>
     auditRepository.record(executor, entry);
 
+  /** The operator-configured admin addresses among these (usually none). */
+  const adminEmailsAmong = (...emails: string[]) =>
+    emails.filter((email) => config.adminEmails.includes(email.toLowerCase()));
+
   function assertStrongPassword(
     password: string,
     user: { username: string; email: string },
@@ -122,7 +128,13 @@ export function createAuthService({ db, config, jobs, identity }: AuthServiceDep
 
   const service = {
     async signup(
-      input: { username: string; email: string; password: string; client: ClientKind },
+      input: {
+        username: string;
+        email: string;
+        password: string;
+        acceptTerms: true;
+        client: ClientKind;
+      },
       ctx: RequestContext,
     ): Promise<AuthResult> {
       if (isReservedUsername(input.username)) {
@@ -145,7 +157,11 @@ export function createAuthService({ db, config, jobs, identity }: AuthServiceDep
       const passwordHash = await hashPassword(input.password);
       try {
         return await db.transaction(async (tx) => {
-          const user = await repo.insertUser(tx, { username: input.username, email: input.email });
+          const user = await repo.insertUser(tx, {
+            username: input.username,
+            email: input.email,
+            termsVersion: TERMS_VERSION,
+          });
           await repo.setPasswordHash(tx, user.id, passwordHash);
           const session = await issueSession(tx, user.id, input.client, ctx);
           await audit(tx, {
@@ -387,6 +403,7 @@ export function createAuthService({ db, config, jobs, identity }: AuthServiceDep
           entityType: 'user',
           entityId: row.userId,
         });
+        await promoteConfiguredAdmins(tx, adminEmailsAmong(row.email));
       });
     },
 
@@ -482,6 +499,7 @@ export function createAuthService({ db, config, jobs, identity }: AuthServiceDep
           if (!user || user.status === 'banned') throw invalidToken();
           const previousEmail = user.email;
           await repo.updateUser(tx, user.id, { email: row.email, emailVerifiedAt: new Date() });
+          await promoteConfiguredAdmins(tx, adminEmailsAmong(row.email));
           // Links sent to the old address must stop working.
           await repo.deleteOpenTokens(tx, user.id);
           await audit(tx, {

@@ -3,6 +3,7 @@ import cookie from '@fastify/cookie';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import type { SessionConfig } from '../config/env';
+import { clientIpOf } from '../lib/client-ip';
 import { AppError, csrfRejected, forbidden, unauthenticated } from '../lib/errors';
 import type { AuthService } from '../modules/auth/service';
 import type { IssuedSession, RequestContext, Viewer } from '../modules/auth/types';
@@ -134,5 +135,8 @@ export function viewerOf(request: FastifyRequest): Viewer {
 }
 
 export function requestContext(request: FastifyRequest): RequestContext {
-  return { ip: request.ip, userAgent: request.headers['user-agent'] ?? null };
+  return {
+    ip: clientIpOf(request, request.server.config.clientIp),
+    userAgent: request.headers['user-agent'] ?? null,
+  };
 }

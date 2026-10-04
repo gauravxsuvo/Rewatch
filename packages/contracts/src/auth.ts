@@ -65,6 +65,18 @@ export const authTokenSchema = z
   .max(128)
   .regex(/^[A-Za-z0-9_-]+$/, 'Invalid token');
 
+// ── Terms ────────────────────────────────────────────────────────────────────
+
+/**
+ * The version of the Terms of Service and Privacy Policy people accept when they sign
+ * up (a date). Bump it with a material change to either; `users.terms_version` records
+ * which one each person agreed to.
+ */
+export const TERMS_VERSION = '2026-10-04';
+
+/** Youngest age allowed to hold an account (stated in the Terms, confirmed at signup). */
+export const MINIMUM_AGE = 16;
+
 // ── Requests ─────────────────────────────────────────────────────────────────
 
 export const CLIENT_KINDS = ['web', 'native'] as const;
@@ -74,6 +86,8 @@ export const signupBodySchema = z.object({
   username: usernameSchema,
   email: emailSchema,
   password: passwordSchema,
+  /** Agreement to the Terms and the Privacy Policy, and that the person is old enough. */
+  acceptTerms: z.literal(true, 'You need to accept the Terms and the Privacy Policy'),
   /** `native` returns a bearer token instead of setting a cookie. */
   client: z.enum(CLIENT_KINDS).default('web'),
 });

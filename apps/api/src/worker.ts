@@ -1,14 +1,12 @@
 /**
  * Background worker process: runs queued jobs (emails, purges, cleanup) and
  * owns cron schedules and queue maintenance. Shares all domain code with the
- * API through `createServices`.
+ * API through `createServices`. (The API can also run it in-process:
+ * `RUN_WORKER=true`, see `worker-runtime.ts`.)
  */
 import { pino } from 'pino';
 import { ConfigError, loadConfig, loadDotEnv } from './config/env';
-import { createDatabase } from './db/client';
-import { createBoss, PgBossJobQueue, startWorkers } from './jobs/pg-boss';
-import { createEmailSender } from './lib/email/sender';
-import { createJobHandlers, createServices } from './services';
+import { startWorker, type WorkerHandle } from './worker-runtime';
 
 loadDotEnv();
 
@@ -29,25 +27,14 @@ const log = pino({
     : {}),
 });
 
-const database = createDatabase({
-  url: config.database.url,
-  poolMax: 5,
-  applicationName: 'rewatch-worker',
-  // Purges and cleanups are batched, but give them more room than requests.
-  statementTimeoutMs: 120_000,
-  onPoolError: (error) => log.error({ err: error }, 'idle database client error'),
-});
-
-const boss = createBoss(config.database.url, 'worker');
-boss.on('error', (error) => log.error({ err: error }, 'job queue error'));
-
-const services = createServices({
-  db: database.db,
-  config,
-  jobs: new PgBossJobQueue(boss),
-  email: createEmailSender(config.email, log),
-  log,
-});
+let worker: WorkerHandle;
+try {
+  worker = await startWorker(config, log);
+  log.info('worker started');
+} catch (error) {
+  log.error({ err: error }, 'worker failed to start (did you run `npm run db:migrate`?)');
+  process.exit(1);
+}
 
 let shuttingDown = false;
 async function shutdown(signal: string) {
@@ -55,9 +42,7 @@ async function shutdown(signal: string) {
   shuttingDown = true;
   log.info({ signal }, 'worker shutting down');
   try {
-    // Lets in-flight jobs finish (bounded), then releases connections.
-    await boss.stop({ graceful: true, timeout: 15_000 });
-    await database.close();
+    await worker.stop();
   } catch (error) {
     log.error({ err: error }, 'error during worker shutdown');
     process.exitCode = 1;
@@ -66,13 +51,3 @@ async function shutdown(signal: string) {
 
 process.on('SIGINT', () => void shutdown('SIGINT'));
 process.on('SIGTERM', () => void shutdown('SIGTERM'));
-
-try {
-  await boss.start();
-  await startWorkers(boss, createJobHandlers(services), log);
-  log.info('worker started');
-} catch (error) {
-  log.error({ err: error }, 'worker failed to start (did you run `npm run db:migrate`?)');
-  await database.close();
-  process.exit(1);
-}

@@ -2,6 +2,8 @@ import { buildApp } from './app';
 import { ConfigError, loadConfig, loadDotEnv } from './config/env';
 import { createDatabase } from './db/client';
 import { createBoss, PgBossJobQueue } from './jobs/pg-boss';
+import { promoteConfiguredAdmins } from './modules/auth/admins';
+import { startWorker, type WorkerHandle } from './worker-runtime';
 
 loadDotEnv();
 
@@ -30,6 +32,27 @@ try {
 }
 const app = await buildApp({ config, database, jobs: new PgBossJobQueue(boss) });
 
+// Accounts verified before the admin list changed (the list also applies as addresses get verified).
+try {
+  const promoted = await promoteConfiguredAdmins(database.db, config.adminEmails);
+  if (promoted.length > 0) app.log.info({ promoted }, 'made admins from ADMIN_EMAILS');
+} catch (error) {
+  app.log.error({ err: error }, 'could not apply ADMIN_EMAILS');
+}
+
+let worker: WorkerHandle | undefined;
+if (config.runWorker) {
+  try {
+    worker = await startWorker(config, app.log.child({ name: 'worker' }));
+    app.log.info('worker started in this process');
+  } catch (error) {
+    app.log.error({ err: error }, 'worker failed to start (did you run `npm run db:migrate`?)');
+    await boss.stop({ graceful: false });
+    await database.close();
+    process.exit(1);
+  }
+}
+
 let shuttingDown = false;
 async function shutdown(signal: string) {
   if (shuttingDown) return;
@@ -42,6 +65,7 @@ async function shutdown(signal: string) {
   forceExit.unref();
   try {
     await app.close(); // stops accepting connections, drains in-flight requests
+    await worker?.stop();
     await boss.stop({ graceful: false });
     await database.close();
   } catch (error) {
@@ -57,6 +81,7 @@ try {
   await app.listen({ host: config.host, port: config.port });
 } catch (error) {
   app.log.error({ err: error }, 'failed to start');
+  await worker?.stop().catch(() => {});
   await boss.stop({ graceful: false });
   await database.close();
   process.exit(1);

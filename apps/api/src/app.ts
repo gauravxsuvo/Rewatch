@@ -17,6 +17,7 @@ import type { DatabaseHandle } from './db/client';
 import type { JobQueue } from './jobs/types';
 import { createEmailSender, type EmailSender } from './lib/email/sender';
 import type { ObjectStorage } from './lib/storage';
+import { clientIpOf } from './lib/client-ip';
 import { sanitizeRequestId } from './lib/ids';
 import { authRoutes } from './modules/auth/routes';
 import { backlogRoutes } from './modules/backlog/routes';
@@ -136,7 +137,10 @@ export async function buildApp({
     allowedOrigins: config.webOrigins,
     isProduction: config.isProduction,
   });
-  await app.register(rateLimit, config.rateLimit);
+  await app.register(rateLimit, {
+    ...config.rateLimit,
+    clientIp: (request) => clientIpOf(request, config.clientIp),
+  });
   await app.register(errorHandler);
   await app.register(auth, {
     auth: services.auth,
