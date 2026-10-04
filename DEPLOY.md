@@ -1,0 +1,222 @@
+# Deploying Rewatch on Portways
+
+How Rewatch goes live at **rewatch.cc** on a [Portways](portways-hosting-guide.md) instance, and
+how it is updated afterwards. The platform's own rules are in
+[portways-hosting-guide.md](portways-hosting-guide.md); every setting below is a field in the
+Portways dashboard. Variables are explained in [ENVIRONMENT.md](ENVIRONMENT.md).
+
+## The shape of it
+
+```
+ visitor ──▶ Cloudflare ──▶ rewatch.cc        web   (Next.js)      project "rewatch-web"
+                                  │  server-side + /api/v1 proxy, signed with PROXY_SECRET
+                                  ▼
+                       api.rewatch.cc         api   (Fastify + the background worker)
+                                  │                                  project "rewatch-api"
+                       ┌──────────┴──────────┐
+                  PostgreSQL 18 add-on     S3 storage add-on (uploads)
+```
+
+- **Two projects, one repository.** Portways builds one directory per project, so the web app
+  and the API are two projects pointing at the same repository, each with its own Dockerfile
+  (`apps/web/Dockerfile`, `apps/api/Dockerfile`) and the **repository root as the build context**.
+- **The API container does three jobs:** it applies database migrations when it starts, serves
+  the API, and runs the background worker in the same process (`RUN_WORKER=true`, set in the
+  image). One container is enough to start; see [Growing](#growing) for splitting it later.
+- **Nothing important lives in a container.** Data is in PostgreSQL, uploads in S3 storage.
+  Every deploy replaces the containers.
+- **Deploys follow releases.** Both projects track the **`production`** branch, which only the
+  Release workflow moves ([CONTRIBUTING.md](CONTRIBUTING.md#releases)). Pushing to `main` deploys
+  nothing.
+
+## Before you start
+
+| You need                                         | Where                                                                                                                                                      |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Portways connected to GitHub                     | Portways **Settings → GitHub** — the repository is private, so it must be picked from the GitHub picker (the App needs access to `gauravxsuvo/Rewatch`).   |
+| The domain `rewatch.cc` on Cloudflare            | Portways serves custom domains through its Cloudflare Tunnel; add each domain in the project's **Settings** and follow the DNS record it shows.            |
+| A mailbox **`support@rewatch.cc`**               | The legal pages, the Report dialog and SECURITY.md tell people to write there. In Zoho, make it a mailbox or an alias of yours. **Do this before launch.** |
+| Zoho SMTP app password for `no-reply@rewatch.cc` | Zoho → Security → App passwords ([ENVIRONMENT.md](ENVIRONMENT.md#api-appsapi)).                                                                            |
+| A TMDB API key                                   | themoviedb.org → Settings → API.                                                                                                                           |
+| Two secrets                                      | `PROXY_SECRET`, below. Make it once: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`                                            |
+
+## 1. The database
+
+Portways → **Databases → New → PostgreSQL**, and choose **version 18**. Rewatch needs 18: it uses
+the native `uuidv7()` and the first migration refuses an older server. (Extensions `citext`,
+`pg_trgm` and `unaccent` are created by the migrations; they ship with standard PostgreSQL.)
+
+Leave **PgBouncer off**: the job queue and the migration lock use session-level locks, which a
+transaction pooler breaks. The whole site opens about 25 connections, far below the limit.
+
+## 2. Storage for uploads
+
+**Databases → New → Object Storage (S3)**. You will link it to the API in the next step; Portways
+then injects `S3_ENDPOINT`, `S3_INTERNAL_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`,
+`S3_SECRET_ACCESS_KEY` and `S3_FORCE_PATH_STYLE`, which is exactly what the API reads. Leave
+**Allow public read** off: the API serves the files itself.
+
+## 3. The API project
+
+**New project** → pick **gauravxsuvo/Rewatch** → branch **`production`**.
+
+| Field           | Value                                      |
+| --------------- | ------------------------------------------ |
+| Root directory  | _(empty — the repository root)_            |
+| Dockerfile path | `apps/api/Dockerfile`                      |
+| Port            | `4000`                                     |
+| Subdomain       | e.g. `rewatch-api`                         |
+| Custom domain   | `api.rewatch.cc` (Settings → Domains)      |
+| Databases       | link the **PostgreSQL** and **S3** add-ons |
+| Replicas        | `1` (see [Growing](#growing))              |
+
+Environment variables (paste into the **Env** tab; **no quotes, one per line**):
+
+```
+NODE_ENV=production
+WEB_ORIGINS=https://rewatch.cc
+PUBLIC_WEB_URL=https://rewatch.cc
+PROXY_SECRET=<the 64-character secret you made>
+CLIENT_IP_HEADER=cf-connecting-ip
+EMAIL_DRIVER=smtp
+SMTP_URL=smtps://no-reply%40rewatch.cc:<zoho app password>@smtp.zoho.in:465
+EMAIL_FROM=Rewatch <no-reply@rewatch.cc>
+CATALOG_PROVIDERS=tmdb,anilist,musicbrainz
+TMDB_API_KEY=<your TMDB key>
+MUSICBRAINZ_USER_AGENT=Rewatch/1.0 (https://rewatch.cc)
+ADMIN_EMAILS=<your own email address>
+CATALOG_BOOTSTRAP=true
+```
+
+`DATABASE_URL` and the `S3_*` variables come from the linked add-ons. `ADMIN_EMAILS` makes
+whoever **verifies** that address an admin (sign up with it and click the link in the email);
+there is no other way to become one over the web. `CATALOG_BOOTSTRAP=true` loads about fifty
+well-known titles the first time the worker starts, so the site does not open empty; it does
+nothing once the catalog has forty works, so it can stay on.
+
+The first deploy builds the image (a few minutes). The container applies the migrations, then
+starts. Watch the build and container logs; a configuration mistake stops it at once with a
+list of what is wrong.
+
+## 4. The web project
+
+**New project** → the same repository and branch **`production`**.
+
+| Field           | Value                           |
+| --------------- | ------------------------------- |
+| Root directory  | _(empty — the repository root)_ |
+| Dockerfile path | `apps/web/Dockerfile`           |
+| Port            | `3000`                          |
+| Subdomain       | e.g. `rewatch-web`              |
+| Custom domain   | `rewatch.cc`                    |
+
+Set these **when creating the project** — the `NEXT_PUBLIC_` ones are compiled into the page
+and need a redeploy to change:
+
+```
+API_INTERNAL_URL=https://api.rewatch.cc
+PROXY_SECRET=<the same secret as the API's>
+CLIENT_IP_HEADER=cf-connecting-ip
+NEXT_PUBLIC_SITE_URL=https://rewatch.cc
+NEXT_PUBLIC_CONTACT_EMAIL=support@rewatch.cc
+```
+
+Also point `www.rewatch.cc` at the project if Portways lets you add a second domain, or add a
+Cloudflare **Redirect Rule** from `www.rewatch.cc/*` to `https://rewatch.cc/${1}`; the site
+redirects `www` to the plain address itself once it receives it.
+
+## 5. Cloudflare
+
+- **Do not turn on _Under Attack_ mode or _Bot Fight Mode_ for `api.rewatch.cc`.** The web server
+  calls the API through that address; a Cloudflare challenge would answer it with a web page and
+  every page of the site would fail. If you want bot protection on the main site, apply it to
+  `rewatch.cc` only (a WAF rule on that hostname).
+- SSL/TLS mode **Full** (or Full strict) — Portways handles the origin side.
+- Search engines: add the site to Google Search Console and Bing Webmaster Tools and submit
+  `https://rewatch.cc/sitemap.xml` ([the guide's SEO section](portways-hosting-guide.md)).
+
+## 6. Email that arrives
+
+Zoho signs messages for `rewatch.cc` only if the DNS says so. In Cloudflare DNS add what Zoho
+shows under **Mail Admin → Domains** for SPF, DKIM and DMARC (for the India data centre the SPF
+record is `v=spf1 include:zoho.in ~all`), then send yourself a verification email and check it is
+not in spam. Zoho's free daily sending limit is small; if signups outgrow it, point `SMTP_URL`
+at a transactional provider and nothing else changes.
+
+## 7. Check it is really live
+
+1. `https://api.rewatch.cc/v1/health` → `{"status":"ok","version":"…"}`; `/v1/health/ready` → `ready`.
+2. `https://rewatch.cc` opens; the footer shows the version; `/terms` and `/privacy` open;
+   `/robots.txt` and `/sitemap.xml` name `https://rewatch.cc`.
+3. **Sign up** with the address you put in `ADMIN_EMAILS`. The verification email arrives; follow
+   the link. You now see **Moderation** in the header.
+4. Upload an avatar in **Settings → Profile**, reload, and it is still there. (It lives in the S3 add-on.)
+5. **Your address is seen correctly.** Open **Moderation → Audit trail** and look at the entry for
+   your sign-up: the IP should be your own, not an internal address. Then, from your phone on
+   mobile data, try a wrong password twelve times for a made-up username; you get "too many
+   attempts" — and the same attempt from your computer still works, which proves visitors are
+   counted separately. If everyone is counted as one address, `CLIENT_IP_HEADER` or `PROXY_SECRET`
+   is wrong on one of the projects.
+6. Search for a film the catalog does not have and add it from TMDB. After a minute **Browse**
+   shows the starter titles with artwork.
+
+## Updating
+
+Cut a release ([CONTRIBUTING.md](CONTRIBUTING.md#releases)): **Actions → Release → Run workflow**.
+The workflow tags the version and moves `production`; Portways sees the push and rebuilds both
+projects. The API container migrates the database before it starts serving.
+
+- Deploy changes in a way that tolerates the **other** half being old for a minute: the API and
+  web are rebuilt at the same time, so add fields before using them and remove them in a later
+  release.
+- Check the deploy: the version in the footer and at `/v1/health` is the new one.
+
+## Rolling back
+
+Point `production` at the previous tag; Portways redeploys it:
+
+```
+git push --force origin v1.0.0^{commit}:refs/heads/production
+```
+
+A migration that already ran stays applied (migrations are written to be harmless to the previous
+version for one release). If one must be undone, write a new migration and release it.
+
+## Backups
+
+Portways backs up its databases daily, with offsite copies, and keeps recent days of the storage
+add-on. Restore from the **Databases** tab. Once a month, test a restore into a scratch database.
+Uploaded images (avatars and banners) are the only files; everything else is in PostgreSQL.
+
+## Growing
+
+- **More API replicas.** Not yet: rate limits are kept in the process (a second replica doubles
+  every limit) and the worker would run in each. Moving them to Redis is planned work (Phase 18
+  in [plan.md](plan.md)). Until then give the single API container more memory/CPU if needed.
+- **A separate worker.** Set `RUN_WORKER=false` on the API and run `node dist/worker.js` from the
+  same image in its own project (it needs a Dockerfile whose command is that).
+- **Moderators.** An admin can promote people: until that screen exists, run
+  `node dist/db/role-cli.js <username> moderator` in the API container, or from your computer with
+  `DATABASE_URL` pointed at the database through Portways' remote access.
+
+## When something is wrong
+
+| You see                                              | It is                                                                                                                                       |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| The API container stops with `Invalid configuration` | The log lists every bad variable. Fix them and redeploy.                                                                                    |
+| `Uploads must survive a redeploy`                    | The S3 add-on is not linked to the API project (or set `STORAGE_DRIVER=local` knowing uploads are lost on every deploy).                    |
+| Web pages say _That didn't load_                     | The web server cannot reach the API: check `API_INTERNAL_URL`, that the API is running, and that Cloudflare is not challenging `api.` (§5). |
+| Sign-in works but you are signed out on reload       | `WEB_ORIGINS` / `PUBLIC_WEB_URL` / `NEXT_PUBLIC_SITE_URL` are not exactly `https://rewatch.cc`.                                             |
+| Every visitor gets "too many requests"               | Visitors are counted as one address: `PROXY_SECRET` differs between the projects, or `CLIENT_IP_HEADER` is not set on both.                 |
+| No verification email                                | Check the API log for the SMTP error; Zoho needs the app password and the right data-centre host (`smtp.zoho.in` for India).                |
+| Avatars vanish after a deploy                        | Storage is local disk; link the S3 add-on.                                                                                                  |
+| Explore is empty                                     | Normal at first: it ranks what people do. Browse and search show everything.                                                                |
+
+## Trying the production images on your computer
+
+```
+docker compose -f deploy/docker-compose.smoke.yml up --build -d
+```
+
+starts the same two images with PostgreSQL, S3 storage and a mailbox at http://localhost:8325, and
+the site at http://localhost:3300. `down -v` removes it.

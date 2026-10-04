@@ -40,18 +40,20 @@ Source: `apps/api/src/db/schema/auth.ts`, migration `0001_auth.sql`.
 
 ### `users` ✅
 
-| column                  | type                           | notes                                                                                        |
-| ----------------------- | ------------------------------ | -------------------------------------------------------------------------------------------- |
-| id                      | uuid PK                        | uuidv7                                                                                       |
-| username                | text NOT NULL                  | `CHECK (username ~ '^[a-z0-9_]{3,30}$')` — lowercase canonical, so unique = case-insensitive |
-| email                   | citext NOT NULL                | `CHECK` length ≤ 254 and contains `@`                                                        |
-| email_verified_at       | timestamptz                    |                                                                                              |
-| role                    | text NOT NULL DEFAULT 'user'   | `user · moderator · admin`                                                                   |
-| status                  | text NOT NULL DEFAULT 'active' | `active · suspended · banned · deactivated`                                                  |
-| suspended_until         | timestamptz                    | required when `suspended`; may persist on `deactivated` (see below); never on active/banned  |
-| deletion_requested_at   | timestamptz                    | only while `deactivated` (CHECK); purge job erases after 30 days                             |
-| last_active_at          | timestamptz                    | coarse (updated at most hourly)                                                              |
-| created_at / updated_at | timestamptz                    | `updated_at` by trigger                                                                      |
+| column                  | type                           | notes                                                                                                      |
+| ----------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| id                      | uuid PK                        | uuidv7                                                                                                     |
+| username                | text NOT NULL                  | `CHECK (username ~ '^[a-z0-9_]{3,30}$')` — lowercase canonical, so unique = case-insensitive               |
+| email                   | citext NOT NULL                | `CHECK` length ≤ 254 and contains `@`                                                                      |
+| email_verified_at       | timestamptz                    |                                                                                                            |
+| role                    | text NOT NULL DEFAULT 'user'   | `user · moderator · admin`                                                                                 |
+| status                  | text NOT NULL DEFAULT 'active' | `active · suspended · banned · deactivated`                                                                |
+| suspended_until         | timestamptz                    | required when `suspended`; may persist on `deactivated` (see below); never on active/banned                |
+| deletion_requested_at   | timestamptz                    | only while `deactivated` (CHECK); purge job erases after 30 days                                           |
+| last_active_at          | timestamptz                    | coarse (updated at most hourly)                                                                            |
+| terms_accepted_at       | timestamptz                    | when the person accepted the Terms and Privacy Policy at signup (NULL for accounts older than Release 1.0) |
+| terms_version           | text                           | which version (the date in `TERMS_VERSION`)                                                                |
+| created_at / updated_at | timestamptz                    | `updated_at` by trigger                                                                                    |
 
 Indexes: `users_username_key UNIQUE (username)`, `users_email_key UNIQUE (email)`, `users_deletion_requested_at_idx (deletion_requested_at) WHERE deletion_requested_at IS NOT NULL`.
 
