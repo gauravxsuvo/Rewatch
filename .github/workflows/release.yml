@@ -42,6 +42,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha="$(git rev-parse HEAD)"
+          # A release commit is pushed with this workflow's own token, which does not start CI,
+          # and changes nothing but version numbers: judge main by the commit before it.
+          if git log -1 --format=%s | grep -q '^chore(release): v'; then
+            sha="$(git rev-parse HEAD~1)"
+          fi
           conclusion="$(gh run list --workflow ci.yml --commit "$sha" --json conclusion,status \
             --jq '[.[] | select(.status == "completed")] | first | .conclusion')"
           echo "CI on $sha: ${conclusion:-none}"
