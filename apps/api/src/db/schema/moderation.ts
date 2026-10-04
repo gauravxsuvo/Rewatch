@@ -20,7 +20,7 @@ import { oneOf, primaryId, timestamptz } from './columns';
  * What a moderator decided, one row per decision (hiding a review, suspending a
  * person, dismissing a case). Append-only: a trigger refuses changes and
  * deletes, except that erasing an account may null the person references (the
- * decision stays). `entity_id` is not a foreign key — the thing may be deleted
+ * decision stays). `entity_id` is not a foreign key, because the thing may be deleted
  * later and the record must outlive it (ADR-017); `subject` keeps what it was
  * ("Review of Dune") and the path it lived at. `message` is what the person was
  * told, `note` is for moderators only.

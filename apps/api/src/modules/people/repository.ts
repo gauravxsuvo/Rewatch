@@ -70,7 +70,7 @@ export const peopleRepository = {
   /**
    * Works a person is credited on, rolled up to the top-level work (a track
    * credit lists the album), newest first, keyset-paginated on
-   * (release sort key, work id, role) — all descending.
+   * (release sort key, work id, role), all descending.
    */
   async credits(
     db: DbExecutor,

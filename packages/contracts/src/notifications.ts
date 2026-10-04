@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ACTIVITY_VERBS } from './activity';
-import { mediaSummarySchema } from './media';
+import { mediaSummarySchema, personSummarySchema } from './media';
 import { NOTIFIED_ACTIONS, REPORT_REASONS, moderationSubjectSchema } from './moderation';
 import { pageQuerySchema, pageSchema } from './pagination';
 import { userSummarySchema } from './social';
@@ -30,12 +30,13 @@ export type OptionalNotificationType = (typeof OPTIONAL_NOTIFICATION_TYPES)[numb
 export const NOTIFICATION_TYPES = [...OPTIONAL_NOTIFICATION_TYPES, 'moderation'] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
-/** What a notification points at; which one follows from the type (a mention may be in a comment or a review). */
+/** What a notification points at; which one follows from the type (a mention may be in a comment, a review or a discussion). */
 export const NOTIFICATION_ENTITY_TYPES = [
   'user',
   'review',
   'list',
   'comment',
+  'discussion',
   'activity',
   'moderation_action',
 ] as const;
@@ -80,7 +81,19 @@ export const listRefSchema = z.object({
   owner: userSummarySchema,
 });
 
-/** A comment and the review or list it hangs under. */
+/** A discussion, enough to name and link it (`/discussions/<id>`). */
+export const discussionRefSchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  author: userSummarySchema,
+  /** What it is about: a work or a person. */
+  about: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('media'), media: mediaSummarySchema }),
+    z.object({ kind: z.literal('person'), person: personSummarySchema }),
+  ]),
+});
+
+/** A comment and the review, list or discussion it hangs under. */
 export const commentRefSchema = z.object({
   id: z.uuid(),
   /** The start of the text; null when it is withheld (a thread under a spoiler review). */
@@ -88,6 +101,7 @@ export const commentRefSchema = z.object({
   on: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('review'), review: reviewRefSchema }),
     z.object({ kind: z.literal('list'), list: listRefSchema }),
+    z.object({ kind: z.literal('discussion'), discussion: discussionRefSchema }),
   ]),
 });
 
@@ -127,6 +141,7 @@ export const notificationSchema = z.discriminatedUnion('type', [
     in: z.discriminatedUnion('kind', [
       z.object({ kind: z.literal('comment'), comment: commentRefSchema }),
       z.object({ kind: z.literal('review'), review: reviewRefSchema }),
+      z.object({ kind: z.literal('discussion'), discussion: discussionRefSchema }),
     ]),
   }),
   z.object({
@@ -208,5 +223,6 @@ export type NotificationPreferences = z.infer<typeof notificationPreferencesSche
 export type NotificationPreferencesUpdate = z.infer<typeof notificationPreferencesUpdateSchema>;
 export type ReviewRef = z.infer<typeof reviewRefSchema>;
 export type ListRef = z.infer<typeof listRefSchema>;
+export type DiscussionRef = z.infer<typeof discussionRefSchema>;
 export type CommentRef = z.infer<typeof commentRefSchema>;
 export type ActivityRef = z.infer<typeof activityRefSchema>;

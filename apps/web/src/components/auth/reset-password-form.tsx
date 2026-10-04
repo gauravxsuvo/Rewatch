@@ -70,7 +70,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         required
         autoFocus
         error={fieldErrors.password}
-        hint="At least 10 characters — a few unrelated words work well."
+        hint="At least 10 characters. A few unrelated words work well."
       />
       <Field
         label="Confirm new password"

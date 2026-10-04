@@ -2,20 +2,38 @@
 
 import type { ImportableKind, ProviderCandidate } from '@rewatch/contracts';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Artwork } from '@/components/media/artwork';
 import { errorMessage } from '@/components/tracking/use-tracking';
 import { Button, ButtonLink } from '@/components/ui/button';
+import { NextArrow } from '@/components/ui/icons';
+import { RowsSkeleton } from '@/components/ui/page-skeletons';
 import { cn } from '@/lib/cn';
 import { mediaHref } from '@/lib/media';
-import { PROVIDER_LABEL, requestMessage } from '@/lib/search';
+import { requestMessage } from '@/lib/search';
 import { searchApi } from './api';
 
-const KINDS: Array<{ kind: ImportableKind; label: string }> = [
-  { kind: 'film', label: 'Films' },
-  { kind: 'series', label: 'Series & anime' },
-  { kind: 'album', label: 'Albums' },
+/** What to look for: one kind of work, or all of them at once. */
+type Scope = ImportableKind | 'all';
+
+const SCOPES: Array<{ scope: Scope; label: string }> = [
+  { scope: 'all', label: 'Everything' },
+  { scope: 'film', label: 'Films' },
+  { scope: 'series', label: 'Series & anime' },
+  { scope: 'album', label: 'Albums' },
 ];
+
+const KINDS: ImportableKind[] = ['film', 'series', 'album'];
+
+const GROUP_LABEL: Record<ImportableKind, string> = {
+  film: 'Films',
+  series: 'Series & anime',
+  album: 'Albums',
+};
+
+/** With every kind at once, each gets this many rows (pick a kind to see them all). */
+const PER_KIND_WHEN_ALL = 5;
 
 type Progress =
   | { state: 'asking' }
@@ -30,29 +48,34 @@ const GIVE_UP_AFTER_MS = 90_000;
 const keyOf = (candidate: ProviderCandidate) =>
   `${candidate.provider}:${candidate.kind}:${candidate.externalId}`;
 
+type Outcome =
+  | { q: string; scope: Scope; items: ProviderCandidate[]; unavailable: string[] }
+  | { q: string; scope: Scope; error: string };
+
 /**
- * "Not here? Look in the other sources." Searches TMDB, AniList and MusicBrainz on request
- * (never on its own: it spends their quota), shows what they have, and adds a pick to
- * Rewatch, waiting for the import to finish. Needs an account.
+ * "Not here? Look in the wider catalog." Searches the outside film, series and music
+ * databases, shows what they have, and adds a pick to Rewatch, opening it as soon as the
+ * import is done. It starts by itself when the catalog had little to show for the search
+ * (`auto`) and otherwise waits to be asked, because every search spends their quota. Needs an
+ * account.
  */
 export function OtherSources({
   q,
   signedIn,
   initialKind,
+  auto,
 }: {
   q: string;
   signedIn: boolean;
   initialKind?: ImportableKind;
+  auto: boolean;
 }) {
-  const [open, setOpen] = useState(false);
-  const [kind, setKind] = useState<ImportableKind>(initialKind ?? 'film');
-  // What the sources answered for a query and kind (or why they could not), kept with the
+  const router = useRouter();
+  const [open, setOpen] = useState(auto && signedIn);
+  const [scope, setScope] = useState<Scope>(initialKind ?? 'all');
+  // What the sources answered for a query and scope (or why they could not), kept with the
   // question, so a new question is "looking" until its answer arrives.
-  const [outcome, setOutcome] = useState<
-    | { q: string; kind: ImportableKind; items: ProviderCandidate[]; unavailable: string[] }
-    | { q: string; kind: ImportableKind; error: string }
-    | null
-  >(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [progress, setProgress] = useState<Record<string, Progress>>({});
   const timers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
 
@@ -67,16 +90,22 @@ export function OtherSources({
     if (!open) return;
     const controller = new AbortController();
     searchApi
-      .lookup(q, kind, controller.signal)
-      .then((result) => setOutcome({ q, kind, ...result }))
+      .lookup(q, scope, controller.signal)
+      .then((result) => setOutcome({ q, scope, ...result }))
       .catch((failure) => {
-        if (!controller.signal.aborted) setOutcome({ q, kind, error: errorMessage(failure) });
+        if (!controller.signal.aborted) setOutcome({ q, scope, error: errorMessage(failure) });
       });
     return () => controller.abort();
-  }, [open, q, kind]);
+  }, [open, q, scope]);
 
   function set(key: string, value: Progress) {
     setProgress((current) => ({ ...current, [key]: value }));
+  }
+
+  /** The work is in the catalog: take the person to it. */
+  function arrived(key: string, href: string) {
+    set(key, { state: 'ready', href });
+    router.push(href);
   }
 
   function poll(key: string, id: string, startedAt: number) {
@@ -85,7 +114,7 @@ export function OtherSources({
       try {
         const request = await searchApi.requestStatus(id);
         if (request.status === 'ready' && request.address) {
-          set(key, { state: 'ready', href: mediaHref(request.address) });
+          arrived(key, mediaHref(request.address));
         } else if (request.status === 'failed') {
           set(key, { state: 'failed', message: requestMessage(request) });
         } else if (now() - startedAt > GIVE_UP_AFTER_MS) {
@@ -113,7 +142,7 @@ export function OtherSources({
         externalId: candidate.externalId,
       });
       if (request.status === 'ready' && request.address) {
-        set(key, { state: 'ready', href: mediaHref(request.address) });
+        arrived(key, mediaHref(request.address));
       } else if (request.status === 'failed') {
         set(key, { state: 'failed', message: requestMessage(request) });
       } else {
@@ -130,19 +159,19 @@ export function OtherSources({
   if (!open) {
     return (
       <div className="mt-10 rounded-2xl p-5 ring-1 ring-inset ring-line">
-        <p className="font-medium">Not finding it?</p>
+        <p className="font-medium">Can&rsquo;t find it?</p>
         <p className="mt-1 text-sm text-muted">
-          Rewatch only holds what people have asked for so far. You can look for the title at TMDB,
-          AniList and MusicBrainz and add it.
+          Rewatch only holds the titles people have added so far. You can look for yours in the
+          wider catalog and add it with one click.
         </p>
         <div className="mt-4">
           {signedIn ? (
             <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-              Search other sources
+              Search the wider catalog
             </Button>
           ) : (
             <ButtonLink href={loginHref} variant="secondary" size="sm">
-              Log in to search other sources
+              Log in to search the wider catalog
             </ButtonLink>
           )}
         </div>
@@ -150,28 +179,108 @@ export function OtherSources({
     );
   }
 
-  const answered = outcome?.q === q && outcome.kind === kind ? outcome : null;
-  const items = answered && 'items' in answered ? answered.items : null;
-  const unavailable = answered && 'items' in answered ? answered.unavailable : [];
+  const answered = outcome?.q === q && outcome.scope === scope ? outcome : null;
+  const found = answered && 'items' in answered ? answered : null;
+  // With everything at once, what the catalog already holds is on the page above.
+  const items = found
+    ? found.items.filter((candidate) => scope !== 'all' || !candidate.inCatalog)
+    : null;
+  const unavailable = found ? found.unavailable : [];
   const error = answered && 'error' in answered ? answered.error : null;
   const searching = answered === null;
+
+  const groups = KINDS.map((kind) => {
+    const ofKind = (items ?? []).filter((candidate) => candidate.kind === kind);
+    return { kind, items: scope === 'all' ? ofKind.slice(0, PER_KIND_WHEN_ALL) : ofKind };
+  }).filter((group) => group.items.length > 0);
+
+  function row(candidate: ProviderCandidate) {
+    const key = keyOf(candidate);
+    const state = progress[key];
+    return (
+      <li key={key} className="flex items-center gap-4 py-3">
+        <div className="w-12 shrink-0">
+          <Artwork
+            seed={key}
+            kind={candidate.kind === 'album' ? 'album' : candidate.kind}
+            title={candidate.title}
+            src={candidate.posterUrl}
+            byline={candidate.byline}
+            sizes="64px"
+          />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium">
+            {candidate.title}
+            {candidate.year ? (
+              <span className="font-normal text-subtle"> ({candidate.year})</span>
+            ) : null}
+          </p>
+          <p className="truncate text-sm text-subtle">{candidate.byline ?? ''}</p>
+          {candidate.overview ? (
+            <p className="mt-1 line-clamp-2 text-sm text-muted">{candidate.overview}</p>
+          ) : null}
+          {state?.state === 'failed' ? (
+            <p role="alert" className="mt-1 text-sm text-danger">
+              {state.message}
+            </p>
+          ) : null}
+        </div>
+        <div className="shrink-0 text-right">
+          {candidate.inCatalog ? (
+            <ButtonLink href={mediaHref(candidate.inCatalog)} variant="ghost" size="sm">
+              Open
+            </ButtonLink>
+          ) : state?.state === 'ready' ? (
+            <Link
+              href={state.href}
+              className="text-sm font-medium text-accent underline underline-offset-4"
+            >
+              Added. Open it <NextArrow />
+            </Link>
+          ) : state?.state === 'asking' || state?.state === 'waiting' ? (
+            <span role="status" className="text-sm text-muted">
+              Adding…
+            </span>
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void add(candidate)}
+              aria-label={`Add ${candidate.title} to Rewatch and open it`}
+            >
+              Add and open
+            </Button>
+          )}
+        </div>
+      </li>
+    );
+  }
+
   return (
     <section
-      aria-label="Other sources"
+      aria-label="Wider catalog"
       className="mt-10 rounded-2xl p-5 ring-1 ring-inset ring-line"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-xl">In other sources</h2>
-        <div role="group" aria-label="Kind" className="flex gap-2">
-          {KINDS.map((option) => (
+        <div>
+          <h2 className="font-display text-xl">
+            {auto ? 'More from the wider catalog' : 'In the wider catalog'}
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Add a title to Rewatch and it opens as soon as it is ready.
+          </p>
+        </div>
+        <div role="group" aria-label="Kind" className="flex flex-wrap gap-2">
+          {SCOPES.map((option) => (
             <button
-              key={option.kind}
+              key={option.scope}
               type="button"
-              aria-pressed={kind === option.kind}
-              onClick={() => setKind(option.kind)}
+              aria-pressed={scope === option.scope}
+              onClick={() => setScope(option.scope)}
               className={cn(
                 'h-8 rounded-full px-3.5 text-sm font-medium transition-colors',
-                kind === option.kind
+                scope === option.scope
                   ? 'bg-fg text-bg'
                   : 'text-muted ring-1 ring-inset ring-line hover:text-fg hover:ring-line-strong',
               )}
@@ -182,7 +291,14 @@ export function OtherSources({
         </div>
       </div>
 
-      {searching ? <p className="mt-4 text-sm text-muted">Looking…</p> : null}
+      {searching ? (
+        <div aria-busy="true">
+          <p role="status" className="mt-4 text-sm text-muted">
+            Looking for &ldquo;{q}&rdquo; in the wider catalog…
+          </p>
+          <RowsSkeleton lead="poster" rows={3} />
+        </div>
+      ) : null}
       {error ? (
         <p role="alert" className="mt-4 text-sm text-danger">
           {error}
@@ -190,89 +306,27 @@ export function OtherSources({
       ) : null}
       {unavailable.length > 0 ? (
         <p className="mt-4 text-sm text-muted">
-          {unavailable
-            .map((id) => PROVIDER_LABEL[id as keyof typeof PROVIDER_LABEL] ?? id)
-            .join(', ')}{' '}
-          did not answer; what follows comes from the others.
+          Part of the wider catalog did not answer, so this list may be shorter than usual.
         </p>
       ) : null}
       {items && items.length === 0 ? (
-        <p className="mt-4 text-sm text-muted">Nothing under “{q}” in these sources either.</p>
+        <p className="mt-4 text-sm text-muted">
+          {scope === 'all' && found && found.items.length > 0
+            ? 'Everything the wider catalog has under this name is already on Rewatch.'
+            : `Nothing under “${q}” in the wider catalog either.`}
+        </p>
       ) : null}
 
-      {items && items.length > 0 ? (
-        <ul className="mt-4 divide-y divide-line">
-          {items.map((candidate) => {
-            const key = keyOf(candidate);
-            const state = progress[key];
-            return (
-              <li key={key} className="flex items-center gap-4 py-3">
-                <div className="w-12 shrink-0">
-                  <Artwork
-                    seed={key}
-                    kind={candidate.kind === 'album' ? 'album' : candidate.kind}
-                    title={candidate.title}
-                    src={candidate.posterUrl}
-                    byline={candidate.byline}
-                    sizes="64px"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">
-                    {candidate.title}
-                    {candidate.year ? (
-                      <span className="font-normal text-subtle"> ({candidate.year})</span>
-                    ) : null}
-                  </p>
-                  <p className="truncate text-sm text-subtle">
-                    {[candidate.byline, PROVIDER_LABEL[candidate.provider]]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                  {candidate.overview ? (
-                    <p className="mt-1 line-clamp-2 text-sm text-muted">{candidate.overview}</p>
-                  ) : null}
-                  {state?.state === 'failed' ? (
-                    <p role="alert" className="mt-1 text-sm text-danger">
-                      {state.message}
-                    </p>
-                  ) : null}
-                </div>
-                <div className="shrink-0 text-right">
-                  {candidate.inCatalog ? (
-                    <ButtonLink href={mediaHref(candidate.inCatalog)} variant="ghost" size="sm">
-                      Open
-                    </ButtonLink>
-                  ) : state?.state === 'ready' ? (
-                    <Link
-                      href={state.href}
-                      className="text-sm font-medium text-accent underline underline-offset-4"
-                    >
-                      Added — open it
-                    </Link>
-                  ) : state?.state === 'asking' || state?.state === 'waiting' ? (
-                    <span role="status" className="text-sm text-muted">
-                      Adding…
-                    </span>
-                  ) : (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => void add(candidate)}
-                      aria-label={`Add ${candidate.title} to Rewatch`}
-                    >
-                      Add to Rewatch
-                    </Button>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
-      <p className="mt-4 text-xs text-subtle">
-        Film and series data comes from TMDB, anime from AniList and music from MusicBrainz.
-      </p>
+      {groups.map((group) => (
+        <div key={group.kind} className="mt-4">
+          {scope === 'all' ? (
+            <h3 className="text-xs font-medium uppercase tracking-wide text-subtle">
+              {GROUP_LABEL[group.kind]}
+            </h3>
+          ) : null}
+          <ul className="divide-y divide-line">{group.items.map(row)}</ul>
+        </div>
+      ))}
     </section>
   );
 }

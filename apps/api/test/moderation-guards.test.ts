@@ -53,6 +53,9 @@ const OPEN_TO_SUSPENDED: Record<string, string> = {
   'DELETE /v1/me/follow-requests/:userId': 'declining someone, not posting',
   'POST /v1/notifications/read': 'reading what was sent to you',
   'PATCH /v1/me/notification-preferences': 'choosing what you are told',
+  'PUT /v1/me/recommendations/:mediaId/feedback':
+    'a private preference about what is offered to you; posts nothing',
+  'DELETE /v1/me/recommendations/:mediaId/feedback': 'undoing, not posting',
 };
 
 /** Routes that need no account at all (signing up, signing in, recovering, redeeming a link). */

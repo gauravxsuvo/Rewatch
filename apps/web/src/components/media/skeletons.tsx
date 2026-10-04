@@ -1,8 +1,5 @@
+import { Skeleton as Bone } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
-
-function Bone({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-md bg-surface-2', className)} />;
-}
 
 /** Mirrors the media page layout while it loads. */
 export function MediaPageSkeleton({ shape = 'poster' }: { shape?: 'poster' | 'square' }) {

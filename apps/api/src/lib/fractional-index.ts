@@ -3,7 +3,7 @@
  *
  * A key is the fractional part of a base-62 number ("V" = 0.V…), written with
  * the digits in ASCII order, so comparing keys bytewise (`COLLATE "C"`) orders
- * items. Inserting between two neighbours needs one new key — nothing else is
+ * items. Inserting between two neighbours needs one new key and nothing else is
  * renumbered. Keys never end in the zero digit (that would make two strings
  * for one number and leave no room before it).
  */

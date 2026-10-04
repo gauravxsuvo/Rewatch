@@ -4,16 +4,18 @@ import type {
   ExploreReviews,
   ExploreWork,
   ExploreWorks,
+  MediaSummary,
+  Page,
   WorkSection,
 } from '@rewatch/contracts';
 import Link from 'next/link';
-import { Suspense, type ReactNode } from 'react';
+import { Suspense, cache, type ReactNode } from 'react';
 import { MediaCard } from '@/components/media/media-card';
 import { ListResults, ReviewResults } from '@/components/search/results';
 import { apiServer } from '@/lib/api/server';
 import { SHELF, ratingLine } from '@/lib/discovery';
 import { friendsLine } from '@/lib/search';
-import { StarGlyph } from '@/components/ui/icons';
+import { NextArrow, StarGlyph } from '@/components/ui/icons';
 
 const LIMIT = 12;
 
@@ -45,7 +47,7 @@ function ShelfFrame({
         </div>
         {seeAll ? (
           <Link href={seeAll} className="shrink-0 text-sm font-medium text-muted hover:text-fg">
-            See all →
+            See all <NextArrow />
           </Link>
         ) : null}
       </div>
@@ -97,13 +99,30 @@ function ShelfSkeleton({ title }: { title: string }) {
   );
 }
 
-/** One shelf of works: fetched on its own, so a slow one never holds the page back. */
-async function WorkShelf({ section, kind }: { section: WorkSection; kind?: ExploreKind }) {
-  const copy = SHELF[section];
+/** One shelf's works, read once per request however many parts of the page ask for it. */
+const getShelf = cache((section: WorkSection, kind: ExploreKind | undefined) => {
   const query = new URLSearchParams({ limit: String(LIMIT) });
   if (kind) query.set('kind', kind);
-  const result = await apiServer<ExploreWorks>(`/explore/${section}?${query}`).catch(() => null);
-  if (!result || (result.items.length === 0 && copy.empty === null)) return null;
+  return apiServer<ExploreWorks>(`/explore/${section}?${query}`).catch(() => null);
+});
+
+/**
+ * One shelf of works: fetched on its own, so a slow one never holds the page back. While
+ * the site is `quiet` (nobody has rated or logged anything) an empty shelf is left out
+ * rather than saying so.
+ */
+async function WorkShelf({
+  section,
+  kind,
+  quiet,
+}: {
+  section: WorkSection;
+  kind?: ExploreKind;
+  quiet: boolean;
+}) {
+  const copy = SHELF[section];
+  const result = await getShelf(section, kind);
+  if (!result || (result.items.length === 0 && (copy.empty === null || quiet))) return null;
   const seeAll = copy.all
     ? `/browse?${new URLSearchParams({
         sort: copy.all.sort,
@@ -122,6 +141,35 @@ async function WorkShelf({ section, kind }: { section: WorkSection; kind?: Explo
           ))}
         </Rail>
       )}
+    </ShelfFrame>
+  );
+}
+
+/** What is in the catalog, newest first: something to open before there is any activity to rank. */
+async function CatalogShelf({ kind }: { kind?: ExploreKind }) {
+  const query = new URLSearchParams({ limit: String(LIMIT), sort: 'newest' });
+  if (kind === 'anime') query.set('genre', 'anime');
+  else if (kind) query.set('kind', kind);
+  const result = await apiServer<Page<MediaSummary>>(`/media?${query}`).catch(() => null);
+  if (!result || result.items.length === 0) return null;
+  const seeAll = `/browse?${new URLSearchParams({
+    ...(kind && kind !== 'anime' ? { kind } : {}),
+    ...(kind === 'anime' ? { genre: 'anime' } : {}),
+  })}`;
+  return (
+    <ShelfFrame
+      id="shelf-catalog"
+      title="Start with these"
+      hint="Nobody has rated or logged anything yet, so here is what the catalog holds. Rate something and the other shelves will fill up."
+      seeAll={seeAll}
+    >
+      <Rail label="In the catalog">
+        {result.items.map((media) => (
+          <li key={media.id} className="w-36 shrink-0 snap-start sm:w-40">
+            <MediaCard media={media} uniform />
+          </li>
+        ))}
+      </Rail>
     </ShelfFrame>
   );
 }
@@ -157,23 +205,34 @@ async function ReviewShelf({ kind }: { kind?: ExploreKind }) {
 }
 
 /** The shelves of Explore, each streamed in on its own. */
-export function Shelves({ kind, signedIn }: { kind?: ExploreKind; signedIn: boolean }) {
+export async function Shelves({ kind, signedIn }: { kind?: ExploreKind; signedIn: boolean }) {
+  // With no ratings or logs there is nothing to trend, so the catalog itself leads the page.
+  const [trending, popular] = await Promise.all([
+    getShelf('trending', kind),
+    getShelf('popular', kind),
+  ]);
+  const quiet = [trending, popular].every((shelf) => !shelf || shelf.items.length === 0);
   const works: WorkSection[] = [
-    'trending',
+    ...(quiet ? [] : (['trending'] as const)),
     ...(signedIn ? (['following'] as const) : []),
     'new',
-    'popular',
+    ...(quiet ? [] : (['popular'] as const)),
     'acclaimed',
     'gems',
   ];
   return (
     <>
+      {quiet ? (
+        <Suspense fallback={<ShelfSkeleton title="Start with these" />}>
+          <CatalogShelf kind={kind} />
+        </Suspense>
+      ) : null}
       {works.map((section) => (
         <Suspense
           key={`${section}:${kind ?? ''}`}
           fallback={<ShelfSkeleton title={SHELF[section].title} />}
         >
-          <WorkShelf section={section} kind={kind} />
+          <WorkShelf section={section} kind={kind} quiet={quiet} />
         </Suspense>
       ))}
       <Suspense fallback={<ShelfSkeleton title="Popular lists" />}>

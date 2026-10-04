@@ -1,12 +1,22 @@
-import { GridSkeleton } from '@/components/media/skeletons';
+import { GridSkeleton, PageSkeleton, TabsSkeleton } from '@/components/ui/page-skeletons';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export default function Loading() {
   return (
-    <div className="mx-auto w-full max-w-6xl px-5 pb-24 pt-12 sm:px-8 sm:pt-16">
-      <div className="h-12 w-48 animate-pulse rounded-md bg-surface-2" />
-      <div className="mt-24">
-        <GridSkeleton />
+    <PageSkeleton>
+      <Skeleton className="h-11 w-48 sm:h-12" />
+      <Skeleton className="mt-4 h-4 w-72 max-w-full" />
+      <div className="mt-10">
+        <TabsSkeleton count={4} />
       </div>
-    </div>
+      <div className="mt-6 flex gap-2">
+        <Skeleton className="h-10 w-36 rounded-full" />
+        <Skeleton className="h-10 w-32 rounded-full" />
+        <Skeleton className="h-10 w-32 rounded-full" />
+      </div>
+      <div className="mt-10">
+        <GridSkeleton count={12} />
+      </div>
+    </PageSkeleton>
   );
 }

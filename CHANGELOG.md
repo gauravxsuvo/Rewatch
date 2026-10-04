@@ -6,6 +6,66 @@ All notable changes to Rewatch are written down here, newest first. The format f
 the last one, and a change that breaks something the first. How a release is cut is in
 [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
+## [1.1.0] - 2026-10-05
+
+Rewatch learns your taste, helps you find what to watch next, and gets a new shape: a side
+navigation, a notification panel, calmer filters, loading skeletons and a Letterboxd import.
+
+### Added
+
+- **Taste.** A Taste DNA on `/@you/taste`: the genres, directors, actors, artists and decades
+  that make up what you rate, worked out from evidence so a few ratings never read as a pattern.
+  A Taste Match between two people on `/@you/match`, with the reasons, and **People with your
+  taste** on `/people`.
+- **For you and moods.** Picks made for you, each with the reasons behind it ("Because you
+  watch Science Fiction", "Loved by people with your taste"), which you can hide. Mood pages
+  (feel-good, cozy, tense and more) filled from genres and from what people who have seen a work
+  say about it.
+- **Discussions.** Start a conversation about any film, series, season, episode, album, track
+  or person. Replies, up-votes, pins and locks, spoiler protection, a Community page, and the
+  same moderation as reviews.
+- **A side navigation.** Home, Explore, Browse, Moods and Community, then Notifications, For
+  you, People, Diary, Backlog and Lists, in a rail down the left (a bar along the bottom on a
+  phone). Search and your account are in the top bar; Settings, the light and dark switch and
+  Log out are under More.
+- **Notifications in a panel** that slides out from the side navigation, with All and Unread,
+  "Mark all as read" and a live unread count.
+- **Import from Letterboxd** (Settings, Import). Drop in your export (the ZIP, or its CSV files)
+  and your ratings, diary entries with their real dates, watched films, watchlist, likes and
+  reviews come over. Films Rewatch does not have yet are found and added for you. What you
+  already have is kept, nothing is announced to your followers, and the import runs in the
+  background with progress you can leave and come back to. Films it cannot find are listed.
+- **Finding what is missing.** When a search finds little, the wider catalog is searched for you
+  and **Add and open** brings a title in and takes you to it. A song is offered as the album it
+  is on. A new site now opens with about 270 well-known titles instead of 55.
+- **Loading skeletons** on most pages, so a slow page shows its shape at once.
+
+### Changed
+
+- **Browse filters** are three menus (Order, Decade, Genre) instead of rows of chips, and the
+  genres are grouped into format, genre and release type.
+- **Explore** opens on a "Start with these" shelf of catalog titles while nobody has rated or
+  logged anything, instead of empty shelves.
+- **One icon set** across the interface, and the arrows and stars that were text are icons too.
+- **Wording.** Interface text, emails and docs no longer use em dashes, and read in plainer
+  sentences.
+- The site no longer names the film, anime and music databases it draws on, and no longer links
+  to the source repository.
+
+### Database
+
+- Migrations `0013` to `0016` add the tables and indexes for taste, recommendations and moods,
+  discussions and imports. They only add; nothing existing is changed or removed. They run when
+  the API starts.
+
+### Known limits
+
+- A film whose title differs a lot between Letterboxd and the film database (a translated title,
+  an alternative cut) can be "not found" in an import; the list afterwards links to a search.
+- Letterboxd lists, comments and tags are not imported.
+- A first import of a large history fetches most films one by one, so a thousand films take
+  the better part of half an hour. It carries on in the background.
+
 ## [1.0.2] - 2026-10-04
 
 ### Fixed

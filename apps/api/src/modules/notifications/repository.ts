@@ -73,6 +73,20 @@ function listOpenTo(viewerId: string, listId: SQL): SQL {
     WHERE l.id = ${listId} AND ${listVisibleTo(viewerId)})`;
 }
 
+/** A discussion the viewer can open: live, shown, its work or person standing, its author open to them. */
+function discussionOpenTo(viewerId: string, discussionId: SQL): SQL {
+  return sql`EXISTS (
+    SELECT 1 FROM discussions d
+    JOIN users u ON u.id = d.author_id
+    ${SETTINGS_JOIN}
+    LEFT JOIN media m ON m.id = d.media_id
+    LEFT JOIN people pe ON pe.id = d.person_id
+    WHERE d.id = ${discussionId} AND d.deleted_at IS NULL AND d.moderation_state = 'visible'
+      AND (d.person_id IS NULL OR pe.merged_into_id IS NULL)
+      AND (d.media_id IS NULL OR (m.merged_into_id IS NULL AND NOT m.is_adult))
+      AND ${profileVisibleTo(viewerId)})`;
+}
+
 const COMMENT_AUTHOR: Aliases = { user: 'cu', settings: 'cs' };
 
 /** A comment the viewer can read: live, shown, its author and the review or list under it open to them. */
@@ -84,7 +98,8 @@ function commentOpenTo(viewerId: string, commentId: SQL): SQL {
     WHERE c.id = ${commentId} AND c.deleted_at IS NULL AND c.moderation_state = 'visible'
       AND ${profileVisibleTo(viewerId, COMMENT_AUTHOR)}
       AND ((c.review_id IS NOT NULL AND ${reviewOpenTo(viewerId, sql`c.review_id`)})
-        OR (c.list_id IS NOT NULL AND ${listOpenTo(viewerId, sql`c.list_id`)})))`;
+        OR (c.list_id IS NOT NULL AND ${listOpenTo(viewerId, sql`c.list_id`)})
+        OR (c.discussion_id IS NOT NULL AND ${discussionOpenTo(viewerId, sql`c.discussion_id`)})))`;
 }
 
 /** The notification `n`'s subject exists for the viewer. Only the branch of its type runs. */
@@ -96,6 +111,7 @@ function subjectOpenTo(viewerId: string): SQL {
     WHEN 'review' THEN ${reviewOpenTo(viewerId, sql`n.entity_id`)}
     WHEN 'list' THEN ${listOpenTo(viewerId, sql`n.entity_id`)}
     WHEN 'comment' THEN ${commentOpenTo(viewerId, sql`n.entity_id`)}
+    WHEN 'discussion' THEN ${discussionOpenTo(viewerId, sql`n.entity_id`)}
     WHEN 'activity' THEN EXISTS (SELECT 1 FROM activities a WHERE a.id = n.entity_id)
     ELSE FALSE END)`;
 }
@@ -130,14 +146,22 @@ export type CommentRefRow = {
   body: string;
   review_id: string | null;
   list_id: string | null;
-  /** The comment hangs under a review that contains spoilers. */
+  discussion_id: string | null;
+  /** The comment hangs under a review or discussion that contains spoilers. */
   spoiler: boolean;
+};
+export type DiscussionRefRow = {
+  id: string;
+  title: string;
+  author_id: string;
+  media_id: string | null;
+  person_id: string | null;
 };
 export type ActivityRefRow = { id: string; verb: ActivityVerb; media_id: string | null };
 export type DecisionRefRow = {
   id: string;
   action: NotifiedAction;
-  entity_type: 'review' | 'comment' | 'list' | 'user';
+  entity_type: 'review' | 'comment' | 'list' | 'discussion' | 'user';
   category: ReportReason | null;
   message: string | null;
   expires_at: string | null;
@@ -386,6 +410,18 @@ export const notificationRepository = {
       dedupe: `comment:${event.commentId}`,
     }),
 
+  mentionedInDiscussion: (
+    db: DbExecutor,
+    event: { discussionId: string; authorId: string; recipientIds: string[] },
+  ) =>
+    notificationRepository.notify(db, {
+      type: 'mention',
+      recipientIds: event.recipientIds,
+      actorId: event.authorId,
+      entity: { type: 'discussion', id: event.discussionId },
+      dedupe: `discussion:${event.discussionId}`,
+    }),
+
   mentionedInReview: (
     db: DbExecutor,
     event: { reviewId: string; authorId: string; recipientIds: string[] },
@@ -505,9 +541,21 @@ export const notificationRepository = {
   async commentRefs(db: DbExecutor, ids: string[]): Promise<CommentRefRow[]> {
     if (ids.length === 0) return [];
     const result = await db.execute<CommentRefRow>(sql`
-      SELECT c.id, c.body, c.review_id, c.list_id, coalesce(r.contains_spoilers, FALSE) AS spoiler
-      FROM comments c LEFT JOIN reviews r ON r.id = c.review_id
+      SELECT c.id, c.body, c.review_id, c.list_id, c.discussion_id,
+             coalesce(r.contains_spoilers, d.contains_spoilers, FALSE) AS spoiler
+      FROM comments c
+      LEFT JOIN reviews r ON r.id = c.review_id
+      LEFT JOIN discussions d ON d.id = c.discussion_id
       WHERE c.id = ANY(${sql.param(ids)}::uuid[])
+    `);
+    return result.rows;
+  },
+
+  async discussionRefs(db: DbExecutor, ids: string[]): Promise<DiscussionRefRow[]> {
+    if (ids.length === 0) return [];
+    const result = await db.execute<DiscussionRefRow>(sql`
+      SELECT id, title, author_id, media_id, person_id FROM discussions
+      WHERE id = ANY(${sql.param(ids)}::uuid[])
     `);
     return result.rows;
   },
@@ -579,8 +627,14 @@ export const notificationRepository = {
       await gone(sql`n.entity_type = 'list'
         AND NOT EXISTS (SELECT 1 FROM lists l WHERE l.id = n.entity_id)`),
       await gone(sql`n.entity_type = 'comment' AND NOT EXISTS (
-        SELECT 1 FROM comments c LEFT JOIN reviews r ON r.id = c.review_id
-        WHERE c.id = n.entity_id AND c.deleted_at IS NULL AND (c.review_id IS NULL OR r.deleted_at IS NULL))`),
+        SELECT 1 FROM comments c
+        LEFT JOIN reviews r ON r.id = c.review_id
+        LEFT JOIN discussions d ON d.id = c.discussion_id
+        WHERE c.id = n.entity_id AND c.deleted_at IS NULL
+          AND (c.review_id IS NULL OR r.deleted_at IS NULL)
+          AND (c.discussion_id IS NULL OR d.deleted_at IS NULL))`),
+      await gone(sql`n.entity_type = 'discussion' AND NOT EXISTS (
+        SELECT 1 FROM discussions d WHERE d.id = n.entity_id AND d.deleted_at IS NULL)`),
       await gone(sql`n.entity_type = 'activity'
         AND NOT EXISTS (SELECT 1 FROM activities a WHERE a.id = n.entity_id)`),
       await gone(sql`n.entity_type = 'moderation_action'

@@ -208,6 +208,10 @@ export const statisticsRepository = {
           backlog_count = greatest(user_stats.backlog_count + ${c.backlog}, 0)
       `);
     }
+
+    // Whoever builds on these rows (the taste profile, Phase 13) learns they changed. The caller
+    // holds the person's tracking lock, so a reader that takes it sees the rows and this stamp together.
+    await db.execute(sql`UPDATE user_stats SET stats_changed_at = now() WHERE user_id = ${userId}`);
   },
 
   // ── Reconciliation ─────────────────────────────────────────────────────────

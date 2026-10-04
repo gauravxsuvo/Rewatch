@@ -140,6 +140,13 @@ export const media = pgTable(
       )
       .where(sql`${t.parentId} IS NULL AND ${t.mergedIntoId} IS NULL`),
     index('media_search_vector_idx').using('gin', t.searchVector),
+    // A film found again by its title with the case, accents and punctuation set aside (the importer's match).
+    index('media_film_title_key_idx')
+      .on(sql`regexp_replace(lower(immutable_unaccent(${t.title})), '[^a-z0-9]+', '', 'g')`)
+      .where(sql`${t.kind} = 'film' AND ${t.parentId} IS NULL`),
+    index('media_film_original_title_key_idx')
+      .on(sql`regexp_replace(lower(immutable_unaccent(${t.originalTitle})), '[^a-z0-9]+', '', 'g')`)
+      .where(sql`${t.kind} = 'film' AND ${t.parentId} IS NULL AND ${t.originalTitle} IS NOT NULL`),
     index('media_title_trgm_idx').using(
       'gin',
       sql`immutable_unaccent(lower(${t.title})) gin_trgm_ops`,

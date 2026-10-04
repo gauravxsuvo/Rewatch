@@ -9,6 +9,7 @@ import { orNotFound } from '@/lib/catalog';
 import { formatDate, formatRelative } from '@/lib/format';
 import { adminUserHref, NOUN, REASON_LABEL, safePath } from '@/lib/moderation';
 import { getViewer } from '@/lib/session';
+import { BackArrow } from '@/components/ui/icons';
 
 export const metadata: Metadata = { title: 'A case · Moderation' };
 
@@ -32,7 +33,7 @@ export default async function CasePage({ params }: PageProps<'/admin/cases/[type
       <header>
         <p className="text-sm text-muted">
           <Link href="/admin/reports" className="hover:text-fg">
-            ← The queue
+            <BackArrow /> The queue
           </Link>
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -123,7 +124,7 @@ export default async function CasePage({ params }: PageProps<'/admin/cases/[type
               {Object.entries(content.details).map(([name, value]) => (
                 <div key={name} className="flex gap-2">
                   <dt className="text-subtle">{name}</dt>
-                  <dd className="min-w-0 truncate">{value === null ? '—' : String(value)}</dd>
+                  <dd className="min-w-0 truncate">{value === null ? 'none' : String(value)}</dd>
                 </div>
               ))}
               <div className="flex gap-2">

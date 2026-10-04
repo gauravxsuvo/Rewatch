@@ -19,7 +19,7 @@ export function hashToken(token: string): Buffer {
 
 /** OWASP Password Storage Cheat Sheet baseline for Argon2id (19 MiB, t=2, p=1). */
 const ARGON2_OPTIONS = {
-  // `Algorithm.Argon2id` — the package exports an ambient const enum, which
+  // `Algorithm.Argon2id`: the package exports an ambient const enum, which
   // isolated-module builds cannot inline, so the value is written out.
   algorithm: 2,
   memoryCost: 19_456,
@@ -51,7 +51,7 @@ let dummyHash: Promise<string> | undefined;
 
 /**
  * Verifies against a throwaway hash so that "no such account" costs the same as
- * "wrong password" — response timing must not reveal whether an account exists.
+ * "wrong password", so response timing must not reveal whether an account exists.
  */
 export async function burnPasswordCheck(password: string): Promise<false> {
   dummyHash ??= hashPassword(generateToken());

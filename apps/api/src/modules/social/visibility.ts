@@ -5,7 +5,7 @@ import type { DbExecutor } from '../../db/client';
 /**
  * The central visibility resolver. Every module that shows a user's content
  * (profile, favourites, and in later phases diary, ratings, lists, activity)
- * asks it what the viewer may see — never the client.
+ * asks it what the viewer may see, never the client.
  */
 
 /** The viewer's standing towards a content owner. */

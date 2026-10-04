@@ -22,7 +22,9 @@ import { clientIpOf } from './lib/client-ip';
 import { sanitizeRequestId } from './lib/ids';
 import { authRoutes } from './modules/auth/routes';
 import { backlogRoutes } from './modules/backlog/routes';
+import { importsRoutes } from './modules/imports/routes';
 import { commentRoutes } from './modules/comments/routes';
+import { discussionRoutes } from './modules/discussions/routes';
 import { activityRoutes } from './modules/activity/routes';
 import { listRoutes } from './modules/lists/routes';
 import { catalogAdminRoutes, catalogRoutes } from './modules/catalog-import/routes';
@@ -31,6 +33,9 @@ import type { ProviderRegistry } from './modules/catalog-import/registry';
 import { diaryRoutes } from './modules/diary/routes';
 import { discoveryRoutes } from './modules/discovery/routes';
 import { statisticsRoutes } from './modules/statistics/routes';
+import { tasteRoutes } from './modules/taste/routes';
+import { moodsRoutes } from './modules/moods/routes';
+import { recommendationsRoutes } from './modules/recommendations/routes';
 import { healthRoutes } from './modules/health/routes';
 import { mediaRoutes } from './modules/media/routes';
 import { moderationRoutes } from './modules/moderation/routes';
@@ -157,7 +162,7 @@ export async function buildApp({
     openapi: {
       info: {
         title: 'Rewatch API',
-        description: 'REST API for Rewatch — see API.md for conventions.',
+        description: 'REST API for Rewatch. See API.md for conventions.',
         version: config.version,
       },
       servers: [],
@@ -176,6 +181,9 @@ export async function buildApp({
       await v1.register(searchRoutes);
       await v1.register(discoveryRoutes);
       await v1.register(statisticsRoutes);
+      await v1.register(tasteRoutes);
+      await v1.register(moodsRoutes);
+      await v1.register(recommendationsRoutes);
       await v1.register(catalogAdminRoutes);
       await v1.register(catalogRoutes);
       await v1.register(catalogMergeRoutes);
@@ -184,8 +192,10 @@ export async function buildApp({
       await v1.register(trackingRoutes);
       await v1.register(diaryRoutes);
       await v1.register(backlogRoutes);
+      await v1.register(importsRoutes);
       await v1.register(reviewRoutes);
       await v1.register(commentRoutes);
+      await v1.register(discussionRoutes);
       await v1.register(listRoutes);
       await v1.register(activityRoutes);
       await v1.register(notificationRoutes);

@@ -14,7 +14,7 @@ import { fold, likePrefix } from '../search/query';
 const ISO = (column: SQL | string) =>
   sql`to_char(${typeof column === 'string' ? sql.raw(column) : column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
-/** A review, comment, list or profile as moderators read it (no visibility rules apply). */
+/** A review, comment, list, discussion or profile as moderators read it (no visibility rules apply). */
 export type EntityRow = {
   type: ReportEntityType;
   id: string;
@@ -32,9 +32,10 @@ export type EntityRow = {
   /** Comments: what the thread hangs under (the comment count moves with the state). */
   review_id: string | null;
   list_id: string | null;
+  discussion_id: string | null;
 };
 
-/** One of the four things, as the columns of `EntityRow`; `lockAlias` is the table to lock. */
+/** One of the five things, as the columns of `EntityRow`; `lockAlias` is the table to lock. */
 function entityQuery(type: ReportEntityType): { select: SQL; lockAlias: string } {
   switch (type) {
     case 'review':
@@ -49,7 +50,7 @@ function entityQuery(type: ReportEntityType): { select: SQL; lockAlias: string }
             jsonb_build_object('work', m.title, 'kind', m.kind, 'rating', r.rating,
               'spoilers', r.contains_spoilers, 'likes', r.like_count, 'comments', r.comment_count) AS details,
             ${ISO('r.published_at')} AS created_at,
-            r.media_id, NULL::uuid AS review_id, NULL::uuid AS list_id
+            r.media_id, NULL::uuid AS review_id, NULL::uuid AS list_id, NULL::uuid AS discussion_id
           FROM reviews r JOIN users u ON u.id = r.user_id JOIN media m ON m.id = r.media_id`,
       };
     case 'comment':
@@ -59,21 +60,46 @@ function entityQuery(type: ReportEntityType): { select: SQL; lockAlias: string }
           SELECT 'comment'::text AS type, c.id, c.author_id AS owner_id, c.moderation_state AS state,
             (c.deleted_at IS NOT NULL) AS deleted,
             CASE WHEN c.review_id IS NOT NULL THEN 'Comment on a review of ' || m.title
+                 WHEN c.discussion_id IS NOT NULL THEN 'Reply in the discussion “' || dd.title || '”'
                  ELSE 'Comment on the list “' || l.title || '”' END AS label,
             CASE WHEN c.review_id IS NOT NULL
                  THEN '/@' || ru.username || '/review/' || r.id || '#comment-' || c.id
+                 WHEN c.discussion_id IS NOT NULL
+                 THEN '/discussions/' || dd.id || '#comment-' || c.id
                  ELSE '/@' || lo.username || '/lists/' || l.slug || '#comment-' || c.id END AS path,
             CASE WHEN c.deleted_at IS NULL THEN c.body END AS body,
-            jsonb_build_object('on', CASE WHEN c.review_id IS NOT NULL THEN 'review' ELSE 'list' END,
+            jsonb_build_object('on', CASE WHEN c.review_id IS NOT NULL THEN 'review'
+                                          WHEN c.discussion_id IS NOT NULL THEN 'discussion' ELSE 'list' END,
               'reply', c.parent_id IS NOT NULL, 'likes', c.like_count) AS details,
             ${ISO('c.created_at')} AS created_at,
-            NULL::uuid AS media_id, c.review_id, c.list_id
+            NULL::uuid AS media_id, c.review_id, c.list_id, c.discussion_id
           FROM comments c
           LEFT JOIN reviews r ON r.id = c.review_id
           LEFT JOIN users ru ON ru.id = r.user_id
           LEFT JOIN media m ON m.id = r.media_id
           LEFT JOIN lists l ON l.id = c.list_id
-          LEFT JOIN users lo ON lo.id = l.owner_id`,
+          LEFT JOIN users lo ON lo.id = l.owner_id
+          LEFT JOIN discussions dd ON dd.id = c.discussion_id`,
+      };
+    case 'discussion':
+      return {
+        lockAlias: 'd',
+        select: sql`
+          SELECT 'discussion'::text AS type, d.id, d.author_id AS owner_id, d.moderation_state AS state,
+            (d.deleted_at IS NOT NULL) AS deleted,
+            'Discussion “' || d.title || '”' AS label,
+            '/discussions/' || d.id AS path,
+            CASE WHEN d.deleted_at IS NULL
+                 THEN d.title || CASE WHEN d.body <> '' THEN E'\n\n' || d.body ELSE '' END END AS body,
+            jsonb_build_object('title', d.title, 'about', coalesce(m.title, pe.name),
+              'kind', coalesce(m.kind, 'person'), 'spoilers', d.contains_spoilers,
+              'votes', d.vote_count, 'replies', d.reply_count,
+              'pinned', d.pinned_at IS NOT NULL, 'locked', d.locked_at IS NOT NULL) AS details,
+            ${ISO('d.created_at')} AS created_at,
+            NULL::uuid AS media_id, NULL::uuid AS review_id, NULL::uuid AS list_id, NULL::uuid AS discussion_id
+          FROM discussions d
+          LEFT JOIN media m ON m.id = d.media_id
+          LEFT JOIN people pe ON pe.id = d.person_id`,
       };
     case 'list':
       return {
@@ -87,7 +113,7 @@ function entityQuery(type: ReportEntityType): { select: SQL; lockAlias: string }
             jsonb_build_object('title', l.title, 'visibility', l.visibility, 'items', l.item_count,
               'likes', l.like_count, 'saves', l.save_count, 'comments', l.comment_count) AS details,
             ${ISO('l.created_at')} AS created_at,
-            NULL::uuid AS media_id, NULL::uuid AS review_id, NULL::uuid AS list_id
+            NULL::uuid AS media_id, NULL::uuid AS review_id, NULL::uuid AS list_id, NULL::uuid AS discussion_id
           FROM lists l JOIN users u ON u.id = l.owner_id`,
       };
     case 'user':
@@ -104,7 +130,7 @@ function entityQuery(type: ReportEntityType): { select: SQL; lockAlias: string }
               'avatar', p.avatar_key IS NOT NULL, 'banner', p.banner_key IS NOT NULL,
               'status', u.status) AS details,
             ${ISO('u.created_at')} AS created_at,
-            NULL::uuid AS media_id, NULL::uuid AS review_id, NULL::uuid AS list_id
+            NULL::uuid AS media_id, NULL::uuid AS review_id, NULL::uuid AS list_id, NULL::uuid AS discussion_id
           FROM users u LEFT JOIN user_profiles p ON p.user_id = u.id`,
       };
   }
@@ -223,6 +249,13 @@ export const moderationRepository = {
         FROM comments WHERE id = ANY(${sql.param(comments)}::uuid[])`);
       fill('comment', result.rows);
     }
+    const discussions = idsOf('discussion');
+    if (discussions.length > 0) {
+      const result = await db.execute<{ id: string; state: EntityState }>(sql`
+        SELECT id, CASE WHEN deleted_at IS NOT NULL THEN 'deleted' ELSE moderation_state END AS state
+        FROM discussions WHERE id = ANY(${sql.param(discussions)}::uuid[])`);
+      fill('discussion', result.rows);
+    }
     const lists = idsOf('list');
     if (lists.length > 0) {
       const result = await db.execute<{ id: string; state: EntityState }>(sql`
@@ -238,14 +271,19 @@ export const moderationRepository = {
     return states;
   },
 
-  /** Sets a review's, comment's or list's state (the caller holds its row lock). */
+  /** Sets a review's, comment's, list's or discussion's state (the caller holds its row lock). */
   async setState(
     db: DbExecutor,
     type: Exclude<ReportEntityType, 'user'>,
     id: string,
     state: ModerationState,
   ): Promise<void> {
-    const table = { review: 'reviews', comment: 'comments', list: 'lists' }[type];
+    const table = {
+      review: 'reviews',
+      comment: 'comments',
+      list: 'lists',
+      discussion: 'discussions',
+    }[type];
     await db.execute(
       sql`UPDATE ${sql.raw(table)} SET moderation_state = ${state}::text WHERE id = ${id}::uuid`,
     );
@@ -639,6 +677,7 @@ export const moderationRepository = {
         reviews: number;
         comments: number;
         lists: number;
+        discussions: number;
         reports_open: number;
         reports_total: number;
         reports_filed: number;
@@ -656,6 +695,7 @@ export const moderationRepository = {
         reviews: number;
         comments: number;
         lists: number;
+        discussions: number;
         reports_open: number;
         reports_total: number;
         reports_filed: number;
@@ -669,6 +709,7 @@ export const moderationRepository = {
         (SELECT count(*)::int FROM reviews r WHERE r.user_id = u.id AND r.deleted_at IS NULL) AS reviews,
         (SELECT count(*)::int FROM comments c WHERE c.author_id = u.id AND c.deleted_at IS NULL) AS comments,
         (SELECT count(*)::int FROM lists l WHERE l.owner_id = u.id) AS lists,
+        (SELECT count(*)::int FROM discussions d WHERE d.author_id = u.id AND d.deleted_at IS NULL) AS discussions,
         (SELECT count(*)::int FROM reports r WHERE r.entity_owner_id = u.id AND r.status = 'open') AS reports_open,
         (SELECT count(*)::int FROM reports r WHERE r.entity_owner_id = u.id) AS reports_total,
         (SELECT count(*)::int FROM reports r WHERE r.reporter_id = u.id) AS reports_filed,
@@ -681,7 +722,7 @@ export const moderationRepository = {
 
   // ── Moderated content ──────────────────────────────────────────────────────
 
-  /** Reviews, comments and lists that are hidden or removed, the most recently decided first. */
+  /** Reviews, comments, lists and discussions that are hidden or removed, the most recently decided first. */
   async contentPage(
     db: DbExecutor,
     params: {
@@ -698,7 +739,7 @@ export const moderationRepository = {
         ${state ? sql`AND ${sql.raw(`${alias}.moderation_state`)} = ${state}::text` : sql``}
         ${deleted ? sql.raw(`AND ${alias}.deleted_at IS NULL`) : sql``}`;
     const parts: SQL[] = [];
-    for (const kind of ['review', 'comment', 'list'] as const) {
+    for (const kind of ['review', 'comment', 'list', 'discussion'] as const) {
       if (!wanted(kind)) continue;
       const { select, lockAlias } = entityQuery(kind);
       parts.push(
@@ -750,10 +791,12 @@ export const moderationRepository = {
         (SELECT count(*)::int FROM moderation_actions WHERE created_at > now() - interval '7 days') AS actions_7d,
         (SELECT (SELECT count(*) FROM reviews WHERE moderation_state = 'hidden' AND deleted_at IS NULL)
               + (SELECT count(*) FROM comments WHERE moderation_state = 'hidden' AND deleted_at IS NULL)
-              + (SELECT count(*) FROM lists WHERE moderation_state = 'hidden'))::int AS hidden,
+              + (SELECT count(*) FROM lists WHERE moderation_state = 'hidden')
+              + (SELECT count(*) FROM discussions WHERE moderation_state = 'hidden' AND deleted_at IS NULL))::int AS hidden,
         (SELECT (SELECT count(*) FROM reviews WHERE moderation_state = 'removed' AND deleted_at IS NULL)
               + (SELECT count(*) FROM comments WHERE moderation_state = 'removed' AND deleted_at IS NULL)
-              + (SELECT count(*) FROM lists WHERE moderation_state = 'removed'))::int AS removed,
+              + (SELECT count(*) FROM lists WHERE moderation_state = 'removed')
+              + (SELECT count(*) FROM discussions WHERE moderation_state = 'removed' AND deleted_at IS NULL))::int AS removed,
         (SELECT count(*)::int FROM users WHERE status = 'suspended' AND suspended_until > now()) AS suspended,
         (SELECT count(*)::int FROM users WHERE status = 'banned') AS banned
     `);

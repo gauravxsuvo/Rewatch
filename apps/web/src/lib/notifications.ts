@@ -1,6 +1,7 @@
 import {
   OPTIONAL_NOTIFICATION_TYPES,
   type CommentRef,
+  type DiscussionRef,
   type ListRef,
   type Notification,
   type OptionalNotificationType,
@@ -8,6 +9,7 @@ import {
   type UnreadCount,
   type UserSummary,
 } from '@rewatch/contracts';
+import { discussionHref } from './discussions';
 import { listHref } from './lists';
 import { describeDecision } from './moderation';
 import { profileHref } from './media';
@@ -63,24 +65,43 @@ export function commentHref(comment: CommentRef): string {
   const page =
     comment.on.kind === 'review'
       ? reviewHref(comment.on.review.author.username, comment.on.review.id)
-      : listHref(comment.on.list.owner.username, comment.on.list.slug);
+      : comment.on.kind === 'discussion'
+        ? discussionHref(comment.on.discussion.id)
+        : listHref(comment.on.list.owner.username, comment.on.list.slug);
   return `${page}#comment-${comment.id}`;
 }
 
-/** What a comment hangs under, worded for the viewer: "your review of" + "Dune". */
+/**
+ * What a comment hangs under, worded for the viewer: "your review of" + "Dune". A reply in a
+ * discussion is a "reply", not a "comment".
+ */
 function threadOf(
   on: CommentRef['on'],
   viewer: NotificationViewer,
-): { phrase: string; subject: string } {
-  return on.kind === 'review'
-    ? {
-        phrase: `${possessive(on.review.author, viewer)} review of`,
-        subject: on.review.media.title,
-      }
-    : { phrase: `${possessive(on.list.owner, viewer)} list`, subject: on.list.title };
+): { phrase: string; subject: string; discussion: boolean } {
+  if (on.kind === 'review') {
+    return {
+      phrase: `${possessive(on.review.author, viewer)} review of`,
+      subject: on.review.media.title,
+      discussion: false,
+    };
+  }
+  if (on.kind === 'discussion') {
+    return {
+      phrase: `${possessive(on.discussion.author, viewer)} discussion`,
+      subject: on.discussion.title,
+      discussion: true,
+    };
+  }
+  return {
+    phrase: `${possessive(on.list.owner, viewer)} list`,
+    subject: on.list.title,
+    discussion: false,
+  };
 }
 
 const reviewLink = (review: ReviewRef) => reviewHref(review.author.username, review.id);
+const discussionLink = (discussion: DiscussionRef) => discussionHref(discussion.id);
 const listLink = (list: ListRef) => listHref(list.owner.username, list.slug);
 
 export interface Described {
@@ -131,7 +152,9 @@ export function describe(item: Notification, viewer: NotificationViewer): Descri
     case 'comment_like': {
       const thread = threadOf(item.comment.on, viewer);
       return {
-        action: `liked your comment on ${thread.phrase}`,
+        action: thread.discussion
+          ? `liked your reply in ${thread.phrase}`
+          : `liked your comment on ${thread.phrase}`,
         subject: thread.subject,
         excerpt: item.comment.excerpt,
         href: commentHref(item.comment),
@@ -141,8 +164,11 @@ export function describe(item: Notification, viewer: NotificationViewer): Descri
     case 'reply': {
       const thread = threadOf(item.comment.on, viewer);
       return {
-        action:
-          item.type === 'comment'
+        action: thread.discussion
+          ? item.type === 'comment'
+            ? `replied in ${thread.phrase}`
+            : `replied to your reply in ${thread.phrase}`
+          : item.type === 'comment'
             ? `commented on ${thread.phrase}`
             : `replied to your comment on ${thread.phrase}`,
         subject: thread.subject,
@@ -167,10 +193,19 @@ export function describe(item: Notification, viewer: NotificationViewer): Descri
           excerpt: null,
           href: reviewLink(item.in.review),
         };
+      } else if (item.in.kind === 'discussion') {
+        return {
+          action: 'mentioned you in the discussion',
+          subject: item.in.discussion.title,
+          excerpt: null,
+          href: discussionLink(item.in.discussion),
+        };
       } else {
         const thread = threadOf(item.in.comment.on, viewer);
         return {
-          action: `mentioned you in a comment on ${thread.phrase}`,
+          action: thread.discussion
+            ? `mentioned you in a reply in ${thread.phrase}`
+            : `mentioned you in a comment on ${thread.phrase}`,
           subject: thread.subject,
           excerpt: item.in.comment.excerpt,
           href: commentHref(item.in.comment),
@@ -253,13 +288,13 @@ export const PREFERENCE_GROUPS: PreferenceGroup[] = [
       {
         type: 'comment',
         label: 'Comments',
-        hint: 'Someone comments on your review or your list.',
+        hint: 'Someone comments on your review or list, or replies in your discussion.',
       },
-      { type: 'reply', label: 'Replies', hint: 'Someone replies to your comment.' },
+      { type: 'reply', label: 'Replies', hint: 'Someone replies to your comment or your reply.' },
       {
         type: 'mention',
         label: 'Mentions',
-        hint: 'Someone names you with @username in a review or a comment.',
+        hint: 'Someone names you with @username in a review, a discussion or a comment.',
       },
     ],
   },

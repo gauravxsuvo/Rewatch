@@ -11,6 +11,8 @@ import type { RequestContext, Viewer } from '../auth/types';
 import type { ActivityService } from '../activity/service';
 import type { ListsService } from '../lists/service';
 import type { ModerationService } from '../moderation/service';
+import type { DiscussionsService } from '../discussions/service';
+import type { MoodsService } from '../moods/service';
 import type { NotificationsService } from '../notifications/service';
 import type { ProfilesService } from '../profiles/service';
 import type { ReviewsService } from '../reviews/service';
@@ -32,6 +34,8 @@ export interface UsersServiceDeps {
   activity: ActivityService;
   notifications: NotificationsService;
   moderation: ModerationService;
+  moods: MoodsService;
+  discussions: DiscussionsService;
 }
 
 export function createUsersService({
@@ -45,6 +49,8 @@ export function createUsersService({
   activity,
   notifications,
   moderation,
+  moods,
+  discussions,
 }: UsersServiceDeps) {
   return {
     async getMe(viewer: Viewer): Promise<Me> {
@@ -127,11 +133,14 @@ export function createUsersService({
           // And their likes, saves, comments and reviews leave other people's counters.
           await reviews.releaseUsers(ids, tx);
           await lists.releaseUsers(ids, tx);
+          await discussions.releaseUsers(ids, tx);
           await activity.releaseUsers(ids, tx);
           // And they leave the notifications other people were sent about them.
           await notifications.releaseUsers(ids, tx);
           // And the text copied into reports about them goes with them.
           await moderation.releaseUsers(ids, tx);
+          // And their mood tags leave the works they tagged.
+          await moods.releaseUsers(ids, tx);
           const files = await profiles.uploadKeysOf(ids);
           await tx.execute(
             sql`DELETE FROM ${users} WHERE ${users.id} = ANY(${sql.param(ids)}::uuid[])`,

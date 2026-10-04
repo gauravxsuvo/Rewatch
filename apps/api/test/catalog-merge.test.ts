@@ -187,7 +187,7 @@ describe('what can be merged', () => {
   });
 });
 
-describe('merging works — what people did', () => {
+describe('merging works: what people did', () => {
   it('moves tracking state, and where a person has both takes the newer rating and the further status', async () => {
     const moderator = await staff();
     const [from, into] = [await works.film(), await works.film()];
@@ -314,7 +314,7 @@ describe('merging works — what people did', () => {
   });
 });
 
-describe('merging works — reviews', () => {
+describe('merging works: reviews', () => {
   it('moves reviews, and of two by one person keeps the newer and deletes the older', async () => {
     const moderator = await staff();
     const [from, into] = [await works.film(), await works.film()];
@@ -404,7 +404,7 @@ describe('merging works — reviews', () => {
   });
 });
 
-describe('merging works — lists, activity and the catalog', () => {
+describe('merging works: lists, activity and the catalog', () => {
   it('moves list items, drops a second copy, counts again and changes the version', async () => {
     const moderator = await staff();
     const [from, into, other] = [await works.film(), await works.film(), await works.film()];
@@ -560,7 +560,7 @@ describe('merging works — lists, activity and the catalog', () => {
   });
 });
 
-describe('merging works — redirects', () => {
+describe('merging works: redirects', () => {
   it('the duplicate resolves to the survivor by id and by slug, and chains stay one hop', async () => {
     const moderator = await staff();
     const [a, b, c] = [await works.film(), await works.film(), await works.film()];
@@ -598,7 +598,7 @@ describe('merging works — redirects', () => {
   });
 });
 
-describe('merging works — series and albums', () => {
+describe('merging works: series and albums', () => {
   it('merges the seasons and episodes one by one, and moves the ones only the duplicate has', async () => {
     const moderator = await staff();
     const [a, b] = [await works.series([3, 1]), await works.series([2])];

@@ -12,7 +12,7 @@ const only = <T extends Notification['type']>(list: Notification[], type: T) =>
   list.filter((item): item is Extract<Notification, { type: T }> => item.type === type);
 
 describe('follows', () => {
-  it('tell a person who gained a follower, naming them — and tell the follower nothing', async () => {
+  it('tell a person who gained a follower, naming them, and tell the follower nothing', async () => {
     const [ann, bob] = await n.users(2);
     await n.follow(bob!, ann!);
 
@@ -370,7 +370,7 @@ describe('comments', () => {
     expect(JSON.stringify(await n.page(ann!))).not.toContain('dead the whole time');
   });
 
-  it('go when the comment is deleted — by its author or by the owner of the thread', async () => {
+  it('go when the comment is deleted, by its author or by the owner of the thread', async () => {
     const [ann, bob, cy] = await n.users(3);
     const review = await n.review(ann!);
     const mine = await n.comment(bob!, { review: review.id }, 'First');

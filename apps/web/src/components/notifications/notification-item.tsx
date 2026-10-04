@@ -38,15 +38,20 @@ function People({ actors }: { actors: Notification['actors'] }) {
   );
 }
 
-/** A notification as one link to what it is about; opening it marks it read. */
+/**
+ * A notification as one link to what it is about; opening it marks it read. `compact` is the
+ * flat row used in the slide-over panel, where the list is narrow and has no cards.
+ */
 export function NotificationItem({
   item,
   viewer,
   onOpen,
+  compact = false,
 }: {
   item: Notification;
   viewer: NotificationViewer;
   onOpen: (item: Notification) => void;
+  compact?: boolean;
 }) {
   const described = describe(item, viewer);
   return (
@@ -54,8 +59,13 @@ export function NotificationItem({
       href={described.href}
       onClick={() => onOpen(item)}
       className={cn(
-        'flex items-start gap-4 rounded-xl p-4 ring-1 ring-inset transition-colors hover:bg-surface-2',
-        item.read ? 'ring-line' : 'bg-accent/5 ring-accent/30',
+        'flex items-start rounded-xl transition-colors hover:bg-surface-2',
+        compact
+          ? cn('gap-3 px-3 py-3', item.read ? '' : 'bg-accent/5')
+          : cn(
+              'gap-4 p-4 ring-1 ring-inset',
+              item.read ? 'ring-line' : 'bg-accent/5 ring-accent/30',
+            ),
       )}
     >
       <div className="w-10 shrink-0">
@@ -71,7 +81,7 @@ export function NotificationItem({
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-[15px] leading-snug">
+        <p className={cn('leading-snug', compact ? 'text-sm' : 'text-[15px]')}>
           {item.type === 'moderation' ? (
             // A decision of the moderators has no person behind it: the sentence is the news.
             <span className="font-medium">{described.action}</span>

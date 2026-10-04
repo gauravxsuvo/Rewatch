@@ -1,5 +1,6 @@
 import { EXPLORE_KINDS, type ExploreKind } from '@rewatch/contracts';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Shelves } from '@/components/discovery/shelves';
 import { single } from '@/components/media/media-route';
 import { FilterChips } from '@/components/tracking/filter-chips';
@@ -23,7 +24,26 @@ export default async function ExplorePage({ searchParams }: PageProps<'/explore'
     <div className="mx-auto w-full max-w-6xl px-5 pb-24 pt-12 sm:px-8 sm:pt-16">
       <h1 className="font-display text-4xl sm:text-5xl">Explore</h1>
       <p className="mt-3 text-muted">
-        What people are watching and listening to, and what is worth finding.
+        What people are watching and listening to, and what is worth finding.{' '}
+        <Link href="/moods" className="font-medium text-fg underline underline-offset-4">
+          Pick a mood
+        </Link>
+        {' · '}
+        <Link href="/discussions" className="font-medium text-fg underline underline-offset-4">
+          Join a discussion
+        </Link>
+        {viewer ? (
+          <>
+            {' · '}
+            <Link href="/for-you" className="font-medium text-fg underline underline-offset-4">
+              For you
+            </Link>
+            {' · '}
+            <Link href="/people" className="font-medium text-fg underline underline-offset-4">
+              People with your taste
+            </Link>
+          </>
+        ) : null}
       </p>
       <div className="mt-8">
         <FilterChips

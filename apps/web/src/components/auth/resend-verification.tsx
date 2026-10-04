@@ -26,7 +26,7 @@ export function ResendVerification({ className }: { className?: string }) {
   if (state === 'sent') {
     return (
       <span role="status" className={cn('text-sm text-success', className)}>
-        Sent — check your inbox.
+        Sent. Check your inbox.
       </span>
     );
   }

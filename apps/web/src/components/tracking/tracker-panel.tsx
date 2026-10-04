@@ -79,7 +79,7 @@ const CONTAINER_STATUS_ORDER: TrackStatus[] = ['in_progress', 'completed', 'paus
 
 /**
  * "Your activity" on a media page: rate, like, mark watched or listened, queue,
- * log it with a date and note, and — for series and seasons — your status and
+ * log it with a date and note, and, for series and seasons, your status and
  * progress. Signed-out visitors get an invitation instead.
  */
 export function TrackerPanel({
@@ -121,7 +121,7 @@ export function TrackerPanel({
       >
         <p className="font-display text-xl">Keep track of it</p>
         <p className="mt-1.5 text-sm text-muted">
-          Log, rate and queue what you watch and listen to — it all lives in your diary.
+          Log, rate and queue what you watch and listen to. It all lives in your diary.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <ButtonLink href={`/signup?next=${next}`}>Sign up</ButtonLink>

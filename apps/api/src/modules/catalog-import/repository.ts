@@ -248,7 +248,7 @@ export const catalogImportRepository = {
   /**
    * Fallback identity for providers that share no ids (e.g. AniList ↔ TMDB):
    * the same kind, a matching title or original title (accent/case-insensitive),
-   * a release year within one, and no id from the incoming provider already —
+   * a release year within one, and no id from the incoming provider already,
    * so two different works of one provider are never folded together.
    */
   async findMediaByTitle(
@@ -510,7 +510,7 @@ export const catalogImportRepository = {
 
   /**
    * Top-level works not refreshed for `olderThanDays`, with the id a given
-   * provider namespace knows them by — oldest first.
+   * provider namespace knows them by, oldest first.
    */
   async staleWorks(
     db: DbExecutor,

@@ -332,7 +332,7 @@ describe('search at volume', () => {
     });
   }
 
-  // (The words here are common by construction — every review holds a few of sixty — so the
+  // (The words here are common by construction, every review holds a few of sixty, so the
   // planner may rightly read the table; the question is whether the index can serve a rarer word.)
   for (const q of ['worth watching', 'scenes', 'moon']) {
     it(`finds reviews for “${q}” from the full-text index`, async () => {

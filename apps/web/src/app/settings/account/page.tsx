@@ -10,8 +10,8 @@ import { requireViewer } from '@/lib/session';
 export const metadata: Metadata = { title: 'Account settings' };
 
 const NOTICES: Record<string, string> = {
-  reactivated: 'Welcome back — your account has been reactivated.',
-  deletion_cancelled: 'Welcome back — your account deletion has been cancelled.',
+  reactivated: 'Welcome back. Your account has been reactivated.',
+  deletion_cancelled: 'Welcome back. Your account deletion has been cancelled.',
 };
 
 export default async function AccountSettingsPage({

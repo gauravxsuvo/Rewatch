@@ -11,14 +11,18 @@ export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? 'support@r
 /** The version this build was cut as (see `next.config.ts`). */
 export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? '0.0.0';
 
-/** The releases page, where each version's changes are written up. */
-export const RELEASES_URL = 'https://github.com/gauravxsuvo/Rewatch/releases';
-
 /**
  * Pages that anyone may read and a search engine may list. Everything else (settings,
  * notifications, moderation, the API) is for signed-in people or for machines.
  */
-export const PUBLIC_PAGES = ['/', '/explore', '/browse', '/search'] as const;
+export const PUBLIC_PAGES = [
+  '/',
+  '/explore',
+  '/browse',
+  '/moods',
+  '/discussions',
+  '/search',
+] as const;
 
 export const LEGAL_PAGES = [
   { href: '/terms', label: 'Terms' },

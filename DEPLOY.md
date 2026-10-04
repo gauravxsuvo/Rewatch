@@ -33,7 +33,7 @@ Portways dashboard. Variables are explained in [ENVIRONMENT.md](ENVIRONMENT.md).
 
 | You need                                         | Where                                                                                                                                                      |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Portways connected to GitHub                     | Portways **Settings → GitHub** — the repository is private, so it must be picked from the GitHub picker (the App needs access to `gauravxsuvo/Rewatch`).   |
+| Portways connected to GitHub                     | Portways **Settings → GitHub**: the repository is private, so it must be picked from the GitHub picker (the App needs access to `gauravxsuvo/Rewatch`).    |
 | The domain `rewatch.cc` on Cloudflare            | Portways serves custom domains through its Cloudflare Tunnel; add each domain in the project's **Settings** and follow the DNS record it shows.            |
 | A mailbox **`support@rewatch.cc`**               | The legal pages, the Report dialog and SECURITY.md tell people to write there. In Zoho, make it a mailbox or an alias of yours. **Do this before launch.** |
 | Zoho SMTP app password for `no-reply@rewatch.cc` | Zoho → Security → App passwords ([ENVIRONMENT.md](ENVIRONMENT.md#api-appsapi)).                                                                            |
@@ -63,7 +63,7 @@ then injects `S3_ENDPOINT`, `S3_INTERNAL_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S
 
 | Field           | Value                                      |
 | --------------- | ------------------------------------------ |
-| Root directory  | _(empty — the repository root)_            |
+| Root directory  | _(empty, the repository root)_             |
 | Dockerfile path | `apps/api/Dockerfile`                      |
 | Port            | `4000`                                     |
 | Subdomain       | e.g. `rewatch-api`                         |
@@ -103,15 +103,15 @@ list of what is wrong.
 
 **New project** → the same repository and branch **`production`**.
 
-| Field           | Value                           |
-| --------------- | ------------------------------- |
-| Root directory  | _(empty — the repository root)_ |
-| Dockerfile path | `apps/web/Dockerfile`           |
-| Port            | `3000`                          |
-| Subdomain       | e.g. `rewatch-web`              |
-| Custom domain   | `rewatch.cc`                    |
+| Field           | Value                          |
+| --------------- | ------------------------------ |
+| Root directory  | _(empty, the repository root)_ |
+| Dockerfile path | `apps/web/Dockerfile`          |
+| Port            | `3000`                         |
+| Subdomain       | e.g. `rewatch-web`             |
+| Custom domain   | `rewatch.cc`                   |
 
-Set these **when creating the project** — the `NEXT_PUBLIC_` ones are compiled into the page
+Set these **when creating the project**: the `NEXT_PUBLIC_` ones are compiled into the page
 and need a redeploy to change:
 
 ```
@@ -132,7 +132,7 @@ redirects `www` to the plain address itself once it receives it.
   calls the API through that address; a Cloudflare challenge would answer it with a web page and
   every page of the site would fail. If you want bot protection on the main site, apply it to
   `rewatch.cc` only (a WAF rule on that hostname).
-- SSL/TLS mode **Full** (or Full strict) — Portways handles the origin side.
+- SSL/TLS mode **Full** (or Full strict): Portways handles the origin side.
 - Search engines: add the site to Google Search Console and Bing Webmaster Tools and submit
   `https://rewatch.cc/sitemap.xml` ([the guide's SEO section](portways-hosting-guide.md)).
 
@@ -155,7 +155,7 @@ at a transactional provider and nothing else changes.
 5. **Your address is seen correctly.** Open **Moderation → Audit trail** and look at the entry for
    your sign-up: the IP should be your own, not an internal address. Then, from your phone on
    mobile data, try a wrong password twelve times for a made-up username; you get "too many
-   attempts" — and the same attempt from your computer still works, which proves visitors are
+   attempts", and the same attempt from your computer still works, which proves visitors are
    counted separately. If everyone is counted as one address, `CLIENT_IP_HEADER` or `PROXY_SECRET`
    is wrong on one of the projects.
 6. Search for a film the catalog does not have and add it from TMDB. After a minute **Browse**

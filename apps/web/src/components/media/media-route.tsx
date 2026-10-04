@@ -16,10 +16,10 @@ export interface MediaRouteParams {
 function describe(media: MediaDetail): string {
   const series = media.ancestors[0];
   if (media.kind === 'episode' && series) {
-    return `${media.title} — ${series.title}, season ${media.ancestors[1]?.position}, episode ${media.position}`;
+    return `${media.title}, from ${series.title}, season ${media.ancestors[1]?.position}, episode ${media.position}`;
   }
   if (media.kind === 'season' && series) return `${series.title}: ${media.title}`;
-  if (media.kind === 'track' && series) return `${media.title} — ${series.title}`;
+  if (media.kind === 'track' && series) return `${media.title}, from ${series.title}`;
   return media.releaseYear ? `${media.title} (${media.releaseYear})` : media.title;
 }
 

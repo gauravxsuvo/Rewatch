@@ -32,8 +32,8 @@ export default function PrivacyPage() {
           <strong className="text-fg">What you add.</strong> Your profile (display name, bio,
           pronouns, location, website, avatar, banner, favourites), and everything you do on the
           site: ratings, likes, what you have watched or listened to and how far, your diary and
-          backlog, reviews, comments, lists, who you follow, block or mute, reports you file, and
-          your notification settings.
+          backlog, reviews, comments, discussions and replies, lists, who you follow, block or mute,
+          reports you file, and your notification settings.
         </p>
         <p>
           <strong className="text-fg">Technical data.</strong> For each device you sign in on we
@@ -77,6 +77,29 @@ export default function PrivacyPage() {
           report.
         </p>
         <p>
+          Rewatch also works things out from what you add: statistics, a taste profile (the genres,
+          formats, decades and people that mark your watching and listening) and how your taste
+          compares with other members’. These follow your settings: your taste profile and your
+          matches are shown only to people who may see both your diary and your ratings, and you are
+          suggested to others as having a similar taste only if both are open to them. Making your
+          diary or ratings private stops this at once.
+        </p>
+        <p>
+          The picks on your For you page are worked out from your own history, from what people with
+          a similar taste and the people you follow have rated, and from what is related to what you
+          loved. Other members count only if they share their diary and ratings with you, are never
+          named unless you follow them, and stop counting the moment they close them. The moods
+          people give to a work (“cozy”, “tense”) are counted, not attributed: nobody can see who
+          tagged what, and you can take your own tags back at any time. What you hide from your
+          picks is private to you.
+        </p>
+        <p>
+          Discussions you start and replies you write are shown to the people who can see your
+          profile, like your reviews: a private profile keeps them from everyone but its followers,
+          and a block hides them both ways. A vote for a discussion is counted but not attributed to
+          you. Moderators can close or pin a discussion, and what they do is recorded.
+        </p>
+        <p>
           What you make public is public: it can be seen by people who are not signed in and may be
           found by search engines.
         </p>
@@ -100,9 +123,9 @@ export default function PrivacyPage() {
             <strong className="text-fg">Zoho Mail</strong> delivers the emails we send.
           </li>
           <li>
-            <strong className="text-fg">TMDB, AniList and MusicBrainz</strong> supply information
-            about films, series, anime and music. When you search for a title that we do not have,
-            we ask them for it; we send the title or id, not who you are.
+            <strong className="text-fg">Public film, series and music databases</strong> supply
+            information about works. When you search for a title that we do not have, or import a
+            file of your own, we ask them for it; we send the title, year or id, not who you are.
           </li>
         </List>
         <p>
@@ -127,11 +150,12 @@ export default function PrivacyPage() {
           <li>
             Your account and what you added stay until you delete your account. Deleting is
             immediate for you (the account is hidden) and permanent after 30 days, when your
-            profile, tracking, reviews, lists, comments, sessions and security history are erased.
+            profile, tracking, reviews, lists, discussions, comments, sessions and security history
+            are erased.
           </li>
           <li>
-            Deleting a review or comment erases its text at once. Sessions end after 30 days without
-            use, or 180 days in all.
+            Deleting a review, comment or discussion erases its text at once. Sessions end after 30
+            days without use, or 180 days in all.
           </li>
           <li>
             Records of moderation decisions and the reports behind them are kept after an account is

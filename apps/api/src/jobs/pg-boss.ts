@@ -47,6 +47,14 @@ export const QUEUES: Record<JobName, Omit<Queue, 'name'>> = {
     expireInSeconds: 600,
     deleteAfterSeconds: 3 * DAY_SECONDS,
   },
+  // A slice of work ends after four minutes and hands the import back; an outage backs off.
+  [JobName.ImportRun]: {
+    retryLimit: 8,
+    retryDelay: 60,
+    retryBackoff: true,
+    expireInSeconds: 600,
+    deleteAfterSeconds: 3 * DAY_SECONDS,
+  },
   [JobName.SocialReconcile]: {
     retryLimit: 2,
     retryDelay: 600,
@@ -66,6 +74,30 @@ export const QUEUES: Record<JobName, Omit<Queue, 'name'>> = {
     deleteAfterSeconds: 7 * DAY_SECONDS,
   },
   [JobName.StatisticsReconcile]: {
+    retryLimit: 2,
+    retryDelay: 600,
+    expireInSeconds: 1800,
+    deleteAfterSeconds: 7 * DAY_SECONDS,
+  },
+  [JobName.TasteRefresh]: {
+    retryLimit: 1,
+    retryDelay: 120,
+    expireInSeconds: 900,
+    deleteAfterSeconds: DAY_SECONDS,
+  },
+  [JobName.TasteMaintain]: {
+    retryLimit: 2,
+    retryDelay: 600,
+    expireInSeconds: 1800,
+    deleteAfterSeconds: 7 * DAY_SECONDS,
+  },
+  [JobName.MoodsRefresh]: {
+    retryLimit: 1,
+    retryDelay: 300,
+    expireInSeconds: 1800,
+    deleteAfterSeconds: DAY_SECONDS,
+  },
+  [JobName.RecommendationsMaintain]: {
     retryLimit: 2,
     retryDelay: 600,
     expireInSeconds: 1800,
@@ -94,6 +126,10 @@ export const SCHEDULES: Array<{ name: JobName; cron: string }> = [
   { name: JobName.TrackingReconcile, cron: '53 3 * * *' },
   { name: JobName.StatisticsReconcile, cron: '29 4 * * *' },
   { name: JobName.DiscoveryScores, cron: '13 * * * *' },
+  { name: JobName.TasteRefresh, cron: '*/15 * * * *' },
+  { name: JobName.TasteMaintain, cron: '47 4 * * *' },
+  { name: JobName.MoodsRefresh, cron: '27 * * * *' },
+  { name: JobName.RecommendationsMaintain, cron: '57 4 * * *' },
   { name: JobName.ConversationMaintain, cron: '11 4 * * *' },
 ];
 

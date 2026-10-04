@@ -347,7 +347,7 @@ export const FIXTURE_CATALOG: NormalizedMedia[] = [
     year: 2014,
     runtime: 169,
     overview:
-      'With Earth failing, a former pilot leaves his children to cross a wormhole in search of a new home — and finds that time, gravity and love bend the same way.',
+      'With Earth failing, a former pilot leaves his children to cross a wormhole in search of a new home, and finds that time, gravity and love bend the same way.',
     tagline: 'Mankind was born on Earth. It was never meant to die here.',
     countries: ['US', 'GB'],
     genres: ['science-fiction', 'drama', 'adventure'],
@@ -370,7 +370,7 @@ export const FIXTURE_CATALOG: NormalizedMedia[] = [
     year: 2016,
     runtime: 116,
     overview:
-      'A linguist is asked to talk to visitors who have parked twelve vessels over Earth. Learning their language changes how she experiences everything — including her own life.',
+      'A linguist is asked to talk to visitors who have parked twelve vessels over Earth. Learning their language changes how she experiences everything, including her own life.',
     genres: ['science-fiction', 'drama', 'mystery'],
     ids: tmdbMovie(329865, 'tt2543164'),
     credits: [
@@ -532,7 +532,7 @@ export const FIXTURE_CATALOG: NormalizedMedia[] = [
     language: 'ko',
     countries: ['KR'],
     overview:
-      'A struggling family talks its way, one member at a time, into the employ of a wealthy household — until a secret in the basement upends everything.',
+      'A struggling family talks its way, one member at a time, into the employ of a wealthy household, until a secret in the basement upends everything.',
     genres: ['thriller', 'drama', 'comedy'],
     ids: tmdbMovie(496243, 'tt6751668'),
     credits: [
@@ -670,7 +670,7 @@ export const FIXTURE_CATALOG: NormalizedMedia[] = [
     network: 'BBC Three',
     countries: ['GB'],
     overview:
-      'A grieving, furious, very funny woman in London talks straight to camera about her café, her family and her catastrophic choices — until someone notices.',
+      'A grieving, furious, very funny woman in London talks straight to camera about her café, her family and her catastrophic choices, until someone notices.',
     genres: ['comedy', 'drama'],
     ids: tmdbTv(67070, 'tt5687612'),
     credits: [

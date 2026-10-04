@@ -1,4 +1,15 @@
-import type { MediaAddress, MediaKind, PersonSummary, RelationType } from '@rewatch/contracts';
+import type {
+  ExternalLink,
+  MediaAddress,
+  MediaKind,
+  PersonSummary,
+  RelationType,
+} from '@rewatch/contracts';
+
+/** Links out to a work or person that are worth showing: not to the databases the catalog is filled from. */
+export function outboundLinks(links: ExternalLink[]): ExternalLink[] {
+  return links.filter((link) => !/^(tmdb|anilist|musicbrainz)/.test(link.provider));
+}
 
 /**
  * Web URL of a media item from its API address:
@@ -27,7 +38,9 @@ export type ProfileSection =
   | 'reviews'
   | 'lists'
   | 'activity'
-  | 'stats';
+  | 'stats'
+  | 'taste'
+  | 'match';
 
 /** Profile URL. */
 export function profileHref(username: string, section?: ProfileSection): string {

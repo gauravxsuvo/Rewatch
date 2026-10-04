@@ -12,6 +12,7 @@ import { listHref } from '@/lib/lists';
 import { cleanQuery, isSearchable, searchHref } from '@/lib/search';
 import { searchApi } from './api';
 import { Marked } from './marked';
+import { Skeleton } from '@/components/ui/skeleton';
 
 /** One row of the palette: where it leads and how it looks. */
 interface Entry {
@@ -171,7 +172,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       : searching && !current
         ? 'Searching…'
         : current && entries.length === 0
-          ? `Nothing found for “${q}”.`
+          ? `Nothing found for “${q}” on Rewatch yet. Press Enter to look in the wider catalog.`
           : '';
 
   return (
@@ -208,6 +209,19 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         aria-label="Results"
         className="max-h-[min(60dvh,28rem)] overflow-y-auto overscroll-contain py-2"
       >
+        {searchable && searching && !current ? (
+          <li role="presentation" aria-hidden className="space-y-1 px-4 py-2">
+            {Array.from({ length: 4 }, (_, index) => (
+              <div key={index} className="flex items-center gap-3 py-1.5">
+                <Skeleton className="h-12 w-9 shrink-0 rounded" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Skeleton className="h-3.5 w-1/2" />
+                  <Skeleton className="h-3 w-1/3" />
+                </div>
+              </div>
+            ))}
+          </li>
+        ) : null}
         {entries.map((entry, index) => {
           const heading = index === 0 || entries[index - 1]!.group !== entry.group;
           return (
@@ -337,13 +351,13 @@ export function SearchLauncher({ className }: { className?: string }) {
         aria-label="Search"
         aria-keyshortcuts="Control+K Meta+K /"
         className={cn(
-          'inline-flex h-9 items-center gap-2 rounded-full px-2.5 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-fg sm:px-3',
+          'inline-flex h-9 items-center gap-2 rounded-full px-2.5 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-fg sm:h-10 sm:w-full sm:max-w-md sm:gap-3 sm:bg-surface sm:px-4 sm:ring-1 sm:ring-inset sm:ring-line sm:hover:ring-line-strong',
           className,
         )}
       >
         <SearchIcon className="size-5" />
-        <span className="hidden sm:inline">Search</span>
-        <kbd className="hidden rounded-md px-1.5 py-0.5 text-xs text-subtle ring-1 ring-inset ring-line lg:inline">
+        <span className="hidden truncate sm:inline">Search films, series, music…</span>
+        <kbd className="ml-auto hidden rounded-md px-1.5 py-0.5 text-xs text-subtle ring-1 ring-inset ring-line lg:inline">
           ⌘K
         </kbd>
       </button>

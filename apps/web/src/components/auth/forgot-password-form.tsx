@@ -24,7 +24,7 @@ export function ForgotPasswordForm() {
     return (
       <Notice>
         If an account uses <strong className="font-medium">{sentTo}</strong>, a reset link is on its
-        way. It works once and expires in an hour — check your spam folder if it doesn&rsquo;t
+        way. It works once and expires in an hour, so check your spam folder if it doesn&rsquo;t
         arrive.
       </Notice>
     );

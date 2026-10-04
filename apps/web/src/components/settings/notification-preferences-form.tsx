@@ -78,7 +78,8 @@ export function NotificationPreferencesForm({ initial }: { initial: Notification
       ))}
       <p className="text-sm text-subtle">
         Turning one off stops new notifications of that kind; the ones you already have stay until
-        you read them. They appear in your notification centre only — Rewatch does not email them.
+        you read them. They appear in your notification centre only, and Rewatch does not email
+        them.
       </p>
     </div>
   );

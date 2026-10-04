@@ -308,7 +308,7 @@ describe('a heavy history', () => {
       const plan = await explain(run);
       const nodes = reads(plan, relation);
       show(
-        `${name}: ${plan['Execution Time'].toFixed(1)} ms — ${nodes
+        `${name}: ${plan['Execution Time'].toFixed(1)} ms, ${nodes
           .map((node) => `${node['Node Type']} ${node['Index Name'] ?? ''}`)
           .join(', ')}`,
       );

@@ -12,6 +12,7 @@ const TYPES = [
   { value: 'review', label: 'Reviews' },
   { value: 'comment', label: 'Comments' },
   { value: 'list', label: 'Lists' },
+  { value: 'discussion', label: 'Discussions' },
 ] as const;
 
 export default async function ContentPage({ searchParams }: PageProps<'/admin/content'>) {
@@ -27,8 +28,8 @@ export default async function ContentPage({ searchParams }: PageProps<'/admin/co
   return (
     <div className="flex flex-col gap-6">
       <p className="max-w-2xl text-sm text-muted">
-        Reviews, comments and lists that are hidden or removed right now, the most recent decision
-        first. Open one to restore it.
+        Reviews, comments, lists and discussions that are hidden or removed right now, the most
+        recent decision first. Open one to restore it.
       </p>
       <div className="flex flex-col gap-3">
         <FilterChips

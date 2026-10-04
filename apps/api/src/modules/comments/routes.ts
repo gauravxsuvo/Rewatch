@@ -4,6 +4,8 @@ import {
   commentParamsSchema,
   commentSchema,
   commentUpdateBodySchema,
+  discussionCommentsQuerySchema,
+  discussionParamsSchema,
   likeResultSchema,
   listParamsSchema,
   pageQuerySchema,
@@ -97,13 +99,53 @@ export const commentRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.get(
+    '/discussions/:id/comments',
+    {
+      schema: {
+        tags,
+        summary:
+          "Top-level replies of a discussion, oldest first (replies to them: /comments/:id/replies). Empty while the viewer is behind the discussion's spoiler shield, unless reveal=true",
+        params: discussionParamsSchema,
+        querystring: discussionCommentsQuerySchema,
+        response: { 200: commentPageSchema },
+      },
+    },
+    async (request) =>
+      comments.list(request.viewer, { kind: 'discussion', id: request.params.id }, request.query),
+  );
+
+  app.post(
+    '/discussions/:id/comments',
+    {
+      schema: {
+        tags,
+        summary:
+          'Reply to a discussion, or to one of its top-level replies. 409 discussion_locked when it is closed',
+        params: discussionParamsSchema,
+        body: commentCreateBodySchema,
+        response: { 201: commentSchema },
+      },
+      preHandler: requireAuth({ write: true }),
+      config: { rateLimit: writeLimit },
+    },
+    async (request, reply) => {
+      const comment = await comments.create(
+        viewerOf(request),
+        { kind: 'discussion', id: request.params.id },
+        request.body,
+      );
+      return reply.status(201).send(comment);
+    },
+  );
+
+  app.get(
     '/comments/:id/replies',
     {
       schema: {
         tags,
         summary: 'Replies under a top-level comment, oldest first',
         params: commentParamsSchema,
-        querystring: pageQuerySchema,
+        querystring: discussionCommentsQuerySchema,
         response: { 200: commentPageSchema },
       },
     },
@@ -131,7 +173,8 @@ export const commentRoutes: FastifyPluginAsyncZod = async (app) => {
     {
       schema: {
         tags,
-        summary: 'Delete a comment (yours, or any under your own review or list)',
+        summary:
+          "Delete a comment (yours, or any under your own review or list; the author of a discussion cannot delete other people's replies)",
         params: commentParamsSchema,
         response: { 204: z.null().describe('No content') },
       },

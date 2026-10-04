@@ -3,24 +3,32 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { DbExecutor } from '../../db/client';
 import { profileVisibleTo, SETTINGS_JOIN } from '../social/visibility-sql';
 
-/** What a comment hangs under: a review or a list. */
-export type CommentSubject = { kind: 'review' | 'list'; id: string };
+/** What a comment hangs under: a review, a list or a discussion. */
+export type CommentSubject = { kind: 'review' | 'list' | 'discussion'; id: string };
 
-/** The comment's subject, from its two nullable foreign keys (exactly one is set). */
+/** The comment's subject, from its three nullable foreign keys (exactly one is set). */
 export function subjectOf(row: {
   review_id: string | null;
   list_id: string | null;
+  discussion_id: string | null;
 }): CommentSubject {
-  return row.review_id ? { kind: 'review', id: row.review_id } : { kind: 'list', id: row.list_id! };
+  if (row.review_id) return { kind: 'review', id: row.review_id };
+  if (row.list_id) return { kind: 'list', id: row.list_id };
+  return { kind: 'discussion', id: row.discussion_id! };
 }
 
-const SUBJECT_COLUMN = { review: sql`c.review_id`, list: sql`c.list_id` };
+const SUBJECT_COLUMN = {
+  review: sql`c.review_id`,
+  list: sql`c.list_id`,
+  discussion: sql`c.discussion_id`,
+};
 
 /** A comment as a viewer sees it, joined with its author. */
 export type CommentRow = {
   id: string;
   review_id: string | null;
   list_id: string | null;
+  discussion_id: string | null;
   parent_id: string | null;
   author_id: string;
   body: string;
@@ -58,7 +66,7 @@ function visibleReplies(viewerId: string | null): SQL {
 
 function selectComments(viewerId: string | null): SQL {
   return sql`
-    SELECT c.id, c.review_id, c.list_id, c.parent_id, c.author_id, c.body, (c.deleted_at IS NOT NULL) AS deleted,
+    SELECT c.id, c.review_id, c.list_id, c.discussion_id, c.parent_id, c.author_id, c.body, (c.deleted_at IS NOT NULL) AS deleted,
       c.moderation_state, c.like_count,
       ${
         viewerId
@@ -87,6 +95,7 @@ export const commentsRepository = {
         id: string;
         review_id: string | null;
         list_id: string | null;
+        discussion_id: string | null;
         parent_id: string | null;
         author_id: string;
       }
@@ -96,10 +105,11 @@ export const commentsRepository = {
       id: string;
       review_id: string | null;
       list_id: string | null;
+      discussion_id: string | null;
       parent_id: string | null;
       author_id: string;
     }>(sql`
-      SELECT c.id, c.review_id, c.list_id, c.parent_id, c.author_id
+      SELECT c.id, c.review_id, c.list_id, c.discussion_id, c.parent_id, c.author_id
       FROM comments c
       JOIN users u ON u.id = c.author_id
       ${SETTINGS_JOIN}
@@ -113,13 +123,22 @@ export const commentsRepository = {
   async topLevel(
     db: DbExecutor,
     id: string,
-  ): Promise<{ id: string; review_id: string | null; list_id: string | null } | undefined> {
+  ): Promise<
+    | {
+        id: string;
+        review_id: string | null;
+        list_id: string | null;
+        discussion_id: string | null;
+      }
+    | undefined
+  > {
     const result = await db.execute<{
       id: string;
       review_id: string | null;
       list_id: string | null;
+      discussion_id: string | null;
     }>(sql`
-      SELECT id, review_id, list_id FROM comments
+      SELECT id, review_id, list_id, discussion_id FROM comments
       WHERE id = ${id} AND parent_id IS NULL
     `);
     return result.rows[0];
@@ -195,10 +214,11 @@ export const commentsRepository = {
   ): Promise<string> {
     const { subject } = comment;
     const result = await db.execute<{ id: string }>(sql`
-      INSERT INTO comments (author_id, review_id, list_id, parent_id, body)
+      INSERT INTO comments (author_id, review_id, list_id, discussion_id, parent_id, body)
       VALUES (${comment.authorId},
               ${subject.kind === 'review' ? subject.id : null}::uuid,
               ${subject.kind === 'list' ? subject.id : null}::uuid,
+              ${subject.kind === 'discussion' ? subject.id : null}::uuid,
               ${comment.parentId}, ${comment.body})
       RETURNING id
     `);
@@ -239,10 +259,12 @@ export const commentsRepository = {
         id: string;
         review_id: string | null;
         list_id: string | null;
+        discussion_id: string | null;
         author_id: string;
         deleted: boolean;
         moderation_state: ModerationState;
-        subject_owner_id: string;
+        /** Who may delete anything under the review or list (none for a discussion: its author does not moderate it). */
+        subject_owner_id: string | null;
         subject_live: boolean;
       }
     | undefined
@@ -251,13 +273,14 @@ export const commentsRepository = {
       id: string;
       review_id: string | null;
       list_id: string | null;
+      discussion_id: string | null;
       author_id: string;
       deleted: boolean;
       moderation_state: ModerationState;
-      subject_owner_id: string;
+      subject_owner_id: string | null;
       subject_live: boolean;
     }>(sql`
-      SELECT c.id, c.review_id, c.list_id, c.author_id, (c.deleted_at IS NOT NULL) AS deleted,
+      SELECT c.id, c.review_id, c.list_id, c.discussion_id, c.author_id, (c.deleted_at IS NOT NULL) AS deleted,
         c.moderation_state,
         coalesce(r.user_id, l.owner_id) AS subject_owner_id,
         (r.id IS NULL OR r.deleted_at IS NULL) AS subject_live
@@ -275,10 +298,26 @@ export const commentsRepository = {
     await db.execute(sql`UPDATE comments SET deleted_at = now(), body = '' WHERE id = ${id}`);
   },
 
-  async adjustCommentCount(db: DbExecutor, subject: CommentSubject, delta: 1 | -1): Promise<void> {
+  /**
+   * Moves the comment count of what a thread hangs under. A new reply to a
+   * discussion (`bump`) also makes the discussion the most recently active.
+   */
+  async adjustCommentCount(
+    db: DbExecutor,
+    subject: CommentSubject,
+    delta: 1 | -1,
+    options: { bump?: boolean } = {},
+  ): Promise<void> {
     if (subject.kind === 'review') {
       await db.execute(sql`
         UPDATE reviews SET comment_count = greatest(comment_count + ${delta}, 0) WHERE id = ${subject.id}
+      `);
+    } else if (subject.kind === 'discussion') {
+      await db.execute(sql`
+        UPDATE discussions SET reply_count = greatest(reply_count + ${delta}, 0),
+          last_activity_at = CASE WHEN ${options.bump === true} THEN greatest(last_activity_at, now())
+                                  ELSE last_activity_at END
+        WHERE id = ${subject.id}::uuid
       `);
     } else {
       await db.execute(sql`

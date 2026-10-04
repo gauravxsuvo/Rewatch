@@ -10,6 +10,7 @@ import { orNotFound } from '@/lib/catalog';
 import { KIND_LABEL, profileHref } from '@/lib/media';
 import { getProfile } from '@/lib/profiles';
 import { yearsBack } from '@/lib/tracking';
+import { NextArrow } from '@/components/ui/icons';
 
 const KINDS: MediaKind[] = ['film', 'series', 'episode', 'album', 'track'];
 const PAGE_SIZE = 50;
@@ -108,7 +109,7 @@ export default async function DiaryPage({
             href={hrefWith(base, { kind, year, cursor: page.nextCursor })}
             className="mt-10 inline-block text-sm font-medium text-muted hover:text-fg"
           >
-            Older entries →
+            Older entries <NextArrow />
           </Link>
         ) : null}
       </div>

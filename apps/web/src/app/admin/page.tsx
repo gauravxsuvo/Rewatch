@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { CaseRow } from '@/components/admin/rows';
 import { apiServer } from '@/lib/api/server';
 import { formatRelative } from '@/lib/format';
+import { NextArrow } from '@/components/ui/icons';
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -29,13 +30,13 @@ export default async function AdminOverviewPage() {
         />
         <Stat
           label="Oldest waiting"
-          value={overview.oldestOpenAt ? formatRelative(overview.oldestOpenAt) : '—'}
+          value={overview.oldestOpenAt ? formatRelative(overview.oldestOpenAt) : 'None'}
         />
         <Stat label="Decisions this week" value={overview.actionsLast7Days.toLocaleString('en')} />
         <Stat
           label="Hidden · removed"
           value={`${overview.hiddenContent} · ${overview.removedContent}`}
-          hint="reviews, comments, lists"
+          hint="reviews, comments, lists, discussions"
         />
         <Stat label="Suspended" value={overview.activeSuspensions.toLocaleString('en')} />
         <Stat label="Banned" value={overview.banned.toLocaleString('en')} />
@@ -47,7 +48,7 @@ export default async function AdminOverviewPage() {
             Next in the queue
           </h2>
           <Link href="/admin/reports" className="text-sm font-medium text-accent">
-            The whole queue →
+            The whole queue <NextArrow />
           </Link>
         </div>
         {queue.items.length === 0 ? (

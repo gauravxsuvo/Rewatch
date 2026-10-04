@@ -15,7 +15,7 @@ export async function generateMetadata({
 }: PageProps<'/u/[username]/review/[id]'>): Promise<Metadata> {
   const review = await getReview((await params).id);
   const author = review.author.displayName ?? `@${review.author.username}`;
-  const title = `${review.media.title} — a review by ${author}`;
+  const title = `${review.media.title}, a review by ${author}`;
   // A spoiler review's text is never sent to people it is shielded from: the
   // description is generic for everyone, so previews cannot give things away.
   const description =

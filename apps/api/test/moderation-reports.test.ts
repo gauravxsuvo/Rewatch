@@ -79,7 +79,7 @@ describe('what a report must say', () => {
 });
 
 describe('what can be reported', () => {
-  it('a review, a comment, a list and a profile — each remembers who is accountable and what it said', async () => {
+  it('a review, a comment, a list and a profile each remember who is accountable and what it said', async () => {
     const [ann, bob, cy] = await m.users(3);
     const review = await m.review(ann!, { body: 'Buy my pills at example.test' });
     const list = await m.makeList(ann!, { title: 'Pills', description: 'Cheap pills' });
@@ -126,7 +126,7 @@ describe('what can be reported', () => {
     }
   });
 
-  it('is a 404 for anything the reporter could not open — it cannot be used to probe', async () => {
+  it('is a 404 for anything the reporter could not open, so it cannot be used to probe', async () => {
     const [ann, bob, cy, dee] = await m.users(4);
     const privateReview = await m.review(ann!);
     await as(ann!).patch('/v1/me/settings', { profileVisibility: 'private' });

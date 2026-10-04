@@ -17,6 +17,8 @@ import { MODERATED_PLACEHOLDER } from '@/lib/moderation';
 import { plural, replyPrefix } from '@/lib/reviews';
 import { reviewsApi, type CommentSubject } from './api';
 import { LikeButton } from './like-button';
+import { NextArrow } from '@/components/ui/icons';
+import { CommentsSkeleton } from '@/components/ui/page-skeletons';
 
 interface Viewer {
   id: string;
@@ -31,6 +33,31 @@ interface Replies {
   /** The replies were fetched at least once (the count alone does not say what they are). */
   loaded: boolean;
 }
+
+const WORDS = {
+  comment: {
+    add: 'Add a comment',
+    submit: 'Comment',
+    edit: 'Edit your comment',
+    empty: 'No comments yet.',
+    more: 'More comments',
+    deleted: 'Delete this comment?',
+    deletedText: 'This comment was deleted.',
+    label: 'comment',
+    join: 'to join the conversation.',
+  },
+  reply: {
+    add: 'Write a reply',
+    submit: 'Reply',
+    edit: 'Edit your reply',
+    empty: 'No replies yet.',
+    more: 'More replies',
+    deleted: 'Delete this reply?',
+    deletedText: 'This reply was deleted.',
+    label: 'reply',
+    join: 'to join the discussion.',
+  },
+} as const;
 
 /** A text box with a counter. Used to write, reply and edit. */
 function Composer({
@@ -138,15 +165,22 @@ export function CommentThread({
   viewer,
   ownerId,
   onCountChange,
+  closed = null,
+  reveal = false,
 }: {
   subject: CommentSubject;
   initial: Page<Comment>;
   viewer: Viewer | null;
-  /** The owner of the review or list the thread is under. */
-  ownerId: string;
+  /** The owner of the review or list the thread is under; none for a discussion (its author does not moderate it). */
+  ownerId: string | null;
   /** The comment count of what the thread is under moved by this much. */
   onCountChange?: (delta: number) => void;
+  /** Why nobody can write here (a closed discussion); the writing boxes give way to this. */
+  closed?: string | null;
+  /** The viewer chose to read a discussion's spoilers: every page of the thread asks for them. */
+  reveal?: boolean;
 }) {
+  const words = WORDS[subject.kind === 'discussion' ? 'reply' : 'comment'];
   const pathname = usePathname();
   const [top, setTop] = useState(initial.items);
   const [cursor, setCursor] = useState(initial.nextCursor);
@@ -178,7 +212,7 @@ export function CommentThread({
     setLoadingMore(true);
     setError(null);
     try {
-      const page = await reviewsApi.comments(subject, cursor);
+      const page = await reviewsApi.comments(subject, cursor, reveal);
       setTop((items) => withoutDuplicates(items, page.items));
       setCursor(page.nextCursor);
     } catch (failure) {
@@ -203,7 +237,11 @@ export function CommentThread({
     }));
     setError(null);
     try {
-      const page = await reviewsApi.replies(parent.id, more ? (state?.nextCursor ?? null) : null);
+      const page = await reviewsApi.replies(
+        parent.id,
+        more ? (state?.nextCursor ?? null) : null,
+        reveal,
+      );
       setReplies((all) => ({
         ...all,
         [parent.id]: {
@@ -269,7 +307,7 @@ export function CommentThread({
   }
 
   async function remove(comment: Comment) {
-    if (!window.confirm('Delete this comment?')) return;
+    if (!window.confirm(words.deleted)) return;
     setError(null);
     try {
       await reviewsApi.removeComment(comment.id);
@@ -335,9 +373,7 @@ export function CommentThread({
       return (
         <div>
           <p className="py-1 text-sm italic text-subtle">
-            {comment.moderation && !comment.deleted
-              ? MODERATED_PLACEHOLDER
-              : 'This comment was deleted.'}
+            {comment.moderation && !comment.deleted ? MODERATED_PLACEHOLDER : words.deletedText}
           </p>
           {repliesToggle(comment)}
         </div>
@@ -345,7 +381,7 @@ export function CommentThread({
     }
     const author = comment.author;
     const own = viewer !== null && author.id === viewer.id;
-    const canDelete = own || viewer?.id === ownerId;
+    const canDelete = own || (ownerId !== null && viewer?.id === ownerId);
     // Only its author reads a moderated comment, with the notice: no likes, replies or edits, just delete.
     const moderated = comment.moderation !== null;
     const reply = comment.parentId !== null;
@@ -369,13 +405,13 @@ export function CommentThread({
           </p>
           {comment.moderation ? (
             <div className="mt-2">
-              <ModerationNotice notice={comment.moderation} noun="comment" />
+              <ModerationNotice notice={comment.moderation} noun={words.label} />
             </div>
           ) : null}
           {editing === comment.id && !moderated ? (
             <div className="mt-2">
               <Composer
-                label="Edit your comment"
+                label={words.edit}
                 initial={comment.body ?? ''}
                 submitLabel="Save"
                 autoFocus
@@ -395,12 +431,12 @@ export function CommentThread({
                 count={comment.likeCount}
                 signedIn={viewer !== null}
                 own={own}
-                noun="comment"
+                noun={words.label}
                 like={() => reviewsApi.likeComment(comment.id)}
                 unlike={() => reviewsApi.unlikeComment(comment.id)}
               />
             )}
-            {moderated ? null : viewer ? (
+            {moderated || closed ? null : viewer ? (
               <button
                 type="button"
                 className={`${linkButton} px-2`}
@@ -477,7 +513,11 @@ export function CommentThread({
         {state.items.map((reply) => (
           <li key={reply.id}>{renderComment(reply)}</li>
         ))}
-        {state.loading ? <li className="text-sm text-subtle">Loading…</li> : null}
+        {state.loading ? (
+          <li>
+            <CommentsSkeleton rows={1} />
+          </li>
+        ) : null}
         {state.nextCursor && !state.loading ? (
           <li>
             <button
@@ -494,9 +534,17 @@ export function CommentThread({
   }
 
   return (
-    <section id="comments" aria-label="Comments" className="scroll-mt-24">
-      {viewer ? (
-        <Composer label="Add a comment" submitLabel="Comment" onSubmit={addTop} />
+    <section
+      id="comments"
+      aria-label={subject.kind === 'discussion' ? 'Replies' : 'Comments'}
+      className="scroll-mt-24"
+    >
+      {closed ? (
+        <p className="rounded-xl px-5 py-4 text-sm text-muted ring-1 ring-inset ring-line">
+          {closed}
+        </p>
+      ) : viewer ? (
+        <Composer label={words.add} submitLabel={words.submit} onSubmit={addTop} />
       ) : (
         <p className="rounded-xl px-5 py-4 text-sm text-muted ring-1 ring-inset ring-line">
           <Link
@@ -505,7 +553,7 @@ export function CommentThread({
           >
             Log in
           </Link>{' '}
-          to join the conversation.
+          {words.join}
         </p>
       )}
       {error ? (
@@ -514,7 +562,7 @@ export function CommentThread({
         </Notice>
       ) : null}
       {top.length === 0 ? (
-        <p className="mt-6 text-sm text-subtle">No comments yet.</p>
+        <p className="mt-6 text-sm text-subtle">{words.empty}</p>
       ) : (
         <ul className="mt-6 space-y-6">
           {top.map((comment) => (
@@ -532,7 +580,13 @@ export function CommentThread({
           disabled={loadingMore}
           className="mt-6 text-sm font-medium text-muted hover:text-fg disabled:opacity-60"
         >
-          {loadingMore ? 'Loading…' : 'More comments →'}
+          {loadingMore ? (
+            'Loading…'
+          ) : (
+            <>
+              {words.more} <NextArrow />
+            </>
+          )}
         </button>
       ) : null}
     </section>

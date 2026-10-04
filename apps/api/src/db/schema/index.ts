@@ -1,6 +1,7 @@
 export * from './activity';
 export * from './auth';
 export * from './catalog';
+export * from './discussions';
 export * from './lists';
 export * from './moderation';
 export * from './notifications';
@@ -8,3 +9,6 @@ export * from './reviews';
 export * from './social';
 export * from './tracking';
 export * from './statistics';
+export * from './taste';
+export * from './recommendations';
+export * from './imports';

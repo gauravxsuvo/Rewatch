@@ -27,7 +27,7 @@ const fromReview = (review: Review | null): Values => ({
 
 /**
  * A modal sheet for writing or editing a review: your rating (changed right
- * here, and saved with the review), the text, and whether it spoils the work —
+ * here, and saved with the review), the text, and whether it spoils the work:
  * for a series, how far. Esc closes; Ctrl/⌘+Enter saves.
  */
 export function ReviewEditor({

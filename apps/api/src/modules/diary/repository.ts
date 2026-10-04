@@ -36,15 +36,28 @@ export const diaryRepository = {
       rating: number | null;
       liked: boolean;
       note: string | null;
+      /** Where it came from: typed in (the default) or brought in from another service. */
+      source?: DiarySource;
     },
   ): Promise<DiaryRow> {
     const result = await db.execute<DiaryRow>(sql`
-      INSERT INTO diary_entries AS d (user_id, media_id, consumed_on, is_repeat, rating, liked, note)
+      INSERT INTO diary_entries AS d
+        (user_id, media_id, consumed_on, is_repeat, rating, liked, note, source)
       VALUES (${entry.userId}, ${entry.mediaId}, ${entry.consumedOn}::date, ${entry.isRepeat},
-        ${entry.rating}::smallint, ${entry.liked}, ${entry.note}::text)
+        ${entry.rating}::smallint, ${entry.liked}, ${entry.note}::text,
+        ${entry.source ?? 'manual'})
       RETURNING ${COLUMNS}
     `);
     return result.rows[0]!;
+  },
+
+  /** Whether the person has an entry for this work on this day (an import does not log it twice). */
+  async existsOn(db: DbExecutor, userId: string, mediaId: string, day: string): Promise<boolean> {
+    const result = await db.execute(sql`
+      SELECT 1 FROM diary_entries
+      WHERE user_id = ${userId} AND media_id = ${mediaId} AND consumed_on = ${day}::date LIMIT 1
+    `);
+    return (result.rowCount ?? 0) > 0;
   },
 
   async findMany(db: DbExecutor, ids: string[]): Promise<DiaryRow[]> {

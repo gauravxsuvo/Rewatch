@@ -5,6 +5,7 @@ import { Stars } from '@/components/tracking/stars';
 import { apiServer } from '@/lib/api/server';
 import { profileHref } from '@/lib/media';
 import { formatCalendarDate } from '@/lib/tracking';
+import { NextArrow } from '@/components/ui/icons';
 
 /** The latest few diary entries on a profile, with a link to the whole diary. */
 export async function RecentDiary({ username }: { username: string }) {
@@ -25,7 +26,7 @@ export async function RecentDiary({ username }: { username: string }) {
           href={profileHref(username, 'diary')}
           className="text-sm font-medium text-muted hover:text-fg"
         >
-          Diary →
+          Diary <NextArrow />
         </Link>
       </div>
       <MediaGrid>

@@ -428,7 +428,7 @@ export const trackingRepository = {
       : sql`true`;
     // Whose rows count: not the accounts being erased, and not banned ones (a ban takes a
     // person's ratings, completions, backlog and likes out of every work's numbers at once;
-    // an unban puts them back — `refreshStatsOf`). Suspended and deactivated accounts count.
+    // an unban puts them back, see `refreshStatsOf`). Suspended and deactivated accounts count.
     const notBanned = sql`NOT EXISTS (SELECT 1 FROM users banned WHERE banned.id = user_id AND banned.status = 'banned')`;
     const others = options.excludeUsers?.length
       ? sql`user_id <> ALL(${sql.param(options.excludeUsers)}::uuid[]) AND ${notBanned}`

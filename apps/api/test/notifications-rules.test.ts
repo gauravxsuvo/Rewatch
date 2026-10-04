@@ -17,7 +17,7 @@ const { as } = n;
 const MISSING = '00000000-0000-7000-8000-000000000000';
 
 describe('who is never told', () => {
-  it('a person who muted the actor — and the notice appears nowhere afterwards either', async () => {
+  it('a person who muted the actor, and the notice appears nowhere afterwards either', async () => {
     const [ann, bob] = await n.users(2);
     const review = await n.review(ann!);
     expect((await as(ann!).post(`/v1/users/${bob!.username}/mute`)).statusCode).toBe(204);

@@ -8,7 +8,7 @@ import { safeNextPath } from './redirect';
 
 /**
  * The signed-in account for this request, or null. Deduplicated per render, so
- * the header and the page share one API call. Display convenience only — the
+ * the header and the page share one API call. Display convenience only: the
  * API authorises every action itself.
  */
 export const getViewer = cache(async (): Promise<Me | null> => {

@@ -1,10 +1,4 @@
-import type {
-  CatalogRequest,
-  CatalogProvider,
-  SearchType,
-  SluggedKind,
-  UserSummary,
-} from '@rewatch/contracts';
+import type { CatalogRequest, SearchType, SluggedKind, UserSummary } from '@rewatch/contracts';
 import { SEARCH_QUERY_MAX, SEARCH_QUERY_MIN, SEARCH_TYPES } from '@rewatch/contracts';
 
 export type SearchTab = 'all' | SearchType;
@@ -16,14 +10,6 @@ export const SEARCH_TAB_LABEL: Record<SearchTab, string> = {
   members: 'Members',
   lists: 'Lists',
   reviews: 'Reviews',
-};
-
-/** Short names for the places results come from. */
-export const PROVIDER_LABEL: Record<CatalogProvider, string> = {
-  tmdb: 'TMDB',
-  anilist: 'AniList',
-  musicbrainz: 'MusicBrainz',
-  fixture: 'Offline catalog',
 };
 
 export const WORK_KIND_CHIPS: Array<{ kind: SluggedKind | undefined; label: string }> = [

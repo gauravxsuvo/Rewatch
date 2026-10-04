@@ -4,7 +4,7 @@ import { isIP } from 'node:net';
  * Who is on the other end of the connection, as far as the API is concerned.
  *
  * The API sees every browser request and every server-side render as coming from this
- * server, so without help the whole site would share one address — and one rate limit.
+ * server, so without help the whole site would share one address and one rate limit.
  * Behind the platform's edge (Cloudflare) the address of the visitor is in a header the
  * edge fills in itself (`CLIENT_IP_HEADER=cf-connecting-ip`); we pass it on, signed with
  * the secret both servers share (`PROXY_SECRET`), so the API believes it from us and

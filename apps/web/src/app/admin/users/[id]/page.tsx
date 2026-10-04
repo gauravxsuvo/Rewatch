@@ -10,6 +10,7 @@ import { orNotFound } from '@/lib/catalog';
 import { formatDate, formatRelative } from '@/lib/format';
 import { fileSrc } from '@/lib/media';
 import { getViewer } from '@/lib/session';
+import { BackArrow, NextArrow } from '@/components/ui/icons';
 
 export const metadata: Metadata = { title: 'A person · Moderation' };
 
@@ -43,7 +44,7 @@ export default async function PersonPage({ params }: PageProps<'/admin/users/[id
       <header>
         <p className="text-sm text-muted">
           <Link href="/admin/users" className="hover:text-fg">
-            ← People
+            <BackArrow /> People
           </Link>
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-4">
@@ -105,7 +106,8 @@ export default async function PersonPage({ params }: PageProps<'/admin/users/[id
             <Fact label="Deletion">asked for {formatDate(user.deletionRequestedAt)}</Fact>
           ) : null}
           <Fact label="Wrote">
-            {counts.reviews} reviews · {counts.comments} comments · {counts.lists} lists
+            {counts.reviews} reviews · {counts.comments} comments · {counts.lists} lists ·{' '}
+            {counts.discussions} discussions
           </Fact>
           <Fact label="Reported">
             {counts.reportsAgainstOpen} open · {counts.reportsAgainstTotal} in all (about their
@@ -123,7 +125,7 @@ export default async function PersonPage({ params }: PageProps<'/admin/users/[id
           </h2>
           {counts.actions > history.length ? (
             <Link href={`/admin/log?target=${user.id}`} className="text-sm font-medium text-accent">
-              All {counts.actions} →
+              All {counts.actions} <NextArrow />
             </Link>
           ) : null}
         </div>

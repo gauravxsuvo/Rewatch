@@ -13,8 +13,8 @@ import { authThrottle } from '../../db/schema';
  * Login keys are derived from the *typed identifier*, never from whether an
  * account exists, so throttling behaves identically for real and unknown
  * accounts (no enumeration). Two keys are checked:
- *  - `login:<identifier>|<ip>` — low threshold: one source guessing one account;
- *  - `login:<identifier>` — high threshold: distributed guessing. A victim's own
+ *  - `login:<identifier>|<ip>` has a low threshold: one source guessing one account;
+ *  - `login:<identifier>` has a high threshold: distributed guessing. A victim's own
  *    network is only affected by this one, which takes many sources to trip.
  */
 export const THROTTLE_POLICY = {

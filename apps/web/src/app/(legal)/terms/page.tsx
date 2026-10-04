@@ -123,12 +123,10 @@ export default function TermsPage() {
 
       <Clause title="7. Information about films, series, anime and music">
         <p>
-          Film and series data and images come from TMDB; anime data from AniList; music data from
-          MusicBrainz, with cover art from the Cover Art Archive. They belong to their owners and
-          are shown for information. This product uses the TMDB API but is not endorsed or certified
-          by TMDB. We try to keep this information right but cannot promise it is complete or
-          correct. Spoiler protection is best-effort: it depends on what people mark and what you
-          have told us you have seen.
+          Information and images about films, series, anime and music come from public databases and
+          belong to their owners. They are shown for information. We try to keep this information
+          right but cannot promise it is complete or correct. Spoiler protection is best-effort: it
+          depends on what people mark and what you have told us you have seen.
         </p>
       </Clause>
 

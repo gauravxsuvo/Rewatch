@@ -30,7 +30,7 @@ export default function GlobalError({
             rewatch<span style={{ color: '#ff6a3d' }}>.</span>
           </h1>
           <p style={{ color: '#a6a3ab' }}>
-            Something went wrong on our side. It is probably brief — try again in a moment.
+            Something went wrong on our side. It is probably brief, so try again in a moment.
           </p>
           <button
             onClick={reset}

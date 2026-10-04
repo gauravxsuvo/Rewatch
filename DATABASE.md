@@ -1,4 +1,4 @@
-# Rewatch — Database Design
+# Rewatch: Database Design
 
 PostgreSQL is the system of record (16 or newer; developed and tested on 18, and on 16 in CI). This document is the target schema; each table is tagged with the phase that introduces it. Status column: ✅ implemented · ⏳ designed.
 
@@ -28,9 +28,9 @@ The implemented source of truth is `apps/api/src/db/schema/*.ts` (Drizzle) and t
 
 ### Shared functions ✅ (Phase 1)
 
-- `set_updated_at()` — `BEFORE UPDATE` trigger function setting `NEW.updated_at = now()`.
-- `immutable_unaccent(text)` ✅ — IMMUTABLE wrapper so `unaccent` can be used in generated columns / indexes (migration `0002_catalog.sql`).
-- `media_validate_hierarchy()` ✅ — trigger function enforcing the media hierarchy (see `media`).
+- `set_updated_at()`: `BEFORE UPDATE` trigger function setting `NEW.updated_at = now()`.
+- `immutable_unaccent(text)` ✅, IMMUTABLE wrapper so `unaccent` can be used in generated columns / indexes (migration `0002_catalog.sql`).
+- `media_validate_hierarchy()` ✅, trigger function enforcing the media hierarchy (see `media`).
 
 ---
 
@@ -43,7 +43,7 @@ Source: `apps/api/src/db/schema/auth.ts`, migration `0001_auth.sql`.
 | column                  | type                           | notes                                                                                                      |
 | ----------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------- |
 | id                      | uuid PK                        | uuidv7                                                                                                     |
-| username                | text NOT NULL                  | `CHECK (username ~ '^[a-z0-9_]{3,30}$')` — lowercase canonical, so unique = case-insensitive               |
+| username                | text NOT NULL                  | `CHECK (username ~ '^[a-z0-9_]{3,30}$')`: lowercase canonical, so unique = case-insensitive                |
 | email                   | citext NOT NULL                | `CHECK` length ≤ 254 and contains `@`                                                                      |
 | email_verified_at       | timestamptz                    |                                                                                                            |
 | role                    | text NOT NULL DEFAULT 'user'   | `user · moderator · admin`                                                                                 |
@@ -87,7 +87,7 @@ Indexes: `sessions_token_hash_key UNIQUE`, `sessions_user_id_active_idx (user_id
 ### `auth_tokens` ✅
 
 Single-use emailed tokens for `verify_email · reset_password · change_email`.
-`id`, `user_id → users CASCADE`, `purpose` (CHECK), `token_hash bytea UNIQUE` (32 bytes), **`email citext NOT NULL`** — the address the link was sent to (current email, or the requested new one for `change_email`), `expires_at` (DB clock), `consumed_at`, `created_at`. Indexes: `(user_id, purpose) WHERE consumed_at IS NULL`, `(expires_at)`.
+`id`, `user_id → users CASCADE`, `purpose` (CHECK), `token_hash bytea UNIQUE` (32 bytes), **`email citext NOT NULL`**: the address the link was sent to (current email, or the requested new one for `change_email`), `expires_at` (DB clock), `consumed_at`, `created_at`. Indexes: `(user_id, purpose) WHERE consumed_at IS NULL`, `(expires_at)`.
 
 Binding tokens to the recipient address means verify/reset links die automatically when the email changes. Tokens are minted by the worker when the email is sent; plaintext tokens exist only in the email. Consumption is a single atomic `UPDATE … WHERE consumed_at IS NULL AND expires_at > now() RETURNING`.
 
@@ -116,7 +116,7 @@ Source: `apps/api/src/db/schema/catalog.ts`, migration `0002_catalog.sql` (table
 | code text PK                        | `film · series · season · episode · album · track` (future `book · game · podcast · podcast_episode`)      |
 | label, label_plural                 | display                                                                                                    |
 | parent_kind text → media_kinds NULL | required parent kind for hierarchy validation                                                              |
-| addressed_by                        | `slug` (own page: film, series, album, track) · `position` (season, episode — addressed under the parent)  |
+| addressed_by                        | `slug` (own page: film, series, album, track) · `position` (season, episode, addressed under the parent)   |
 | is_top_level bool                   | listed in catalog browse (film, series, album)                                                             |
 | allowed_statuses text[]             | film `{completed}`, series/season `{in_progress,completed,paused,dropped}`, others `{completed}` (Phase 5) |
 | tracks_progress bool                | series/season: progress derived from children                                                              |
@@ -130,7 +130,7 @@ As designed, with these implementation details:
 - Trigger `media_validate_hierarchy` (BEFORE INSERT/UPDATE OF kind, parent_id, slug, disc_number): parent kind must equal `media_kinds.parent_kind`; top-level kinds have no parent; slug present exactly for slug-addressed kinds; disc numbers only on tracks; `kind` is immutable.
 - `media_children_key`: `UNIQUE (parent_id, coalesce(disc_number, 1), position) WHERE parent_id IS NOT NULL` (no duplicate S1E1; also the children listing order). `CHECK ((parent_id IS NULL) = (position IS NULL))`, `position >= 0` (season 0 = specials).
 - `search_vector` GENERATED: weighted `title` (A) + `original_title` (B), `simple` config over `immutable_unaccent`. GIN indexes on it and on `immutable_unaccent(lower(title)) gin_trgm_ops`.
-- `media_catalog_idx (kind, coalesce(release_date, make_date(release_year,1,1), '0001-01-01') DESC, id DESC) WHERE parent_id IS NULL AND merged_into_id IS NULL` — the browse order (same expression as `RELEASE_SORT` in `modules/media`).
+- `media_catalog_idx (kind, coalesce(release_date, make_date(release_year,1,1), '0001-01-01') DESC, id DESC) WHERE parent_id IS NULL AND merged_into_id IS NULL`: the browse order (same expression as `RELEASE_SORT` in `modules/media`).
 - `media_refresh_idx (metadata_refreshed_at) WHERE parent_id IS NULL` drives the refresh job.
 - `attributes jsonb` holds only strings/numbers/booleans (`network`, `albumType`); merged (never replaced) on re-import.
 - `parent_id` is `ON DELETE RESTRICT` (raises `23001 restrict_violation`): catalog rows are merged/hidden, not deleted.
@@ -183,7 +183,7 @@ As designed. Every follow/unfollow/approve/block between two users takes a trans
 
 ### `user_stats` ✅
 
-`user_id PK`, `followers_count`, `following_count` (≥ 0), accepted follows only. Updated in the same transaction as the edge change (atomic upserts); purging accounts subtracts their edges from other users' counters; the `social.reconcile` job (daily 03:41 UTC) recomputes and repairs drift. Counts include deactivated accounts' follows (lists hide those accounts) — see plan.md Known Issues. Later phases add per-kind counts.
+`user_id PK`, `followers_count`, `following_count` (≥ 0), accepted follows only. Updated in the same transaction as the edge change (atomic upserts); purging accounts subtracts their edges from other users' counters; the `social.reconcile` job (daily 03:41 UTC) recomputes and repairs drift. Counts include deactivated accounts' follows (lists hide those accounts): see plan.md Known Issues. Later phases add per-kind counts.
 
 ### `uploads` ✅
 
@@ -195,7 +195,7 @@ As designed. Every follow/unfollow/approve/block between two users takes a trans
 
 Source: `apps/api/src/db/schema/tracking.ts`, migration `0004_tracking.sql` (the column collation and the triggers are hand-written).
 
-### `user_media` ✅ — a user's current relationship with one work
+### `user_media` ✅, a user's current relationship with one work
 
 PK `(user_id → users CASCADE, media_id → media RESTRICT)`.
 
@@ -210,17 +210,17 @@ PK `(user_id → users CASCADE, media_id → media RESTRICT)`.
 | rated_at, status_changed_at            | move only when the rating / status actually changes                                                                                                                                 |
 | created_at / updated_at                | `updated_at` by trigger                                                                                                                                                             |
 
-Checks: not empty (`status IS NOT NULL OR rating IS NOT NULL OR liked` — empty rows are deleted), `rated_at` set exactly when `rating` is, `status_changed_at` set exactly when `status` is, counts ≥ 0. Indexes: `(media_id)`, `(user_id, updated_at DESC)`, and two partial indexes on rated rows for the ratings page: `(user_id, rated_at DESC, media_id DESC)` and `(user_id, rating DESC, rated_at DESC, media_id DESC)`.
+Checks: not empty (`status IS NOT NULL OR rating IS NOT NULL OR liked`: empty rows are deleted), `rated_at` set exactly when `rating` is, `status_changed_at` set exactly when `status` is, counts ≥ 0. Indexes: `(media_id)`, `(user_id, updated_at DESC)`, and two partial indexes on rated rows for the ratings page: `(user_id, rated_at DESC, media_id DESC)` and `(user_id, rating DESC, rated_at DESC, media_id DESC)`.
 
-**Series and seasons** have a row of their own, and so does every episode watched. The roll-up (ADR-025): after an episode changes, its season and series are recomputed from the episodes — all aired episodes watched → `completed`; was completed but no longer is → `in_progress` (or no status if nothing is left); some watched while not started / paused / dropped → `in_progress`; a status the user chose is otherwise kept. Setting a container to `completed` marks every aired episode; clearing it unmarks them (their ratings and likes stay).
+**Series and seasons** have a row of their own, and so does every episode watched. The roll-up (ADR-025): after an episode changes, its season and series are recomputed from the episodes, all aired episodes watched → `completed`; was completed but no longer is → `in_progress` (or no status if nothing is left); some watched while not started / paused / dropped → `in_progress`; a status the user chose is otherwise kept. Setting a container to `completed` marks every aired episode; clearing it unmarks them (their ratings and likes stay).
 
-### `diary_entries` ✅ — each occasion of watching or listening
+### `diary_entries` ✅, each occasion of watching or listening
 
 `id`, `user_id → users CASCADE`, `media_id → media RESTRICT`, `consumed_on date NOT NULL` (≥ 1900-01-01; the API defaults to today in UTC and refuses dates more than a day ahead), `is_repeat bool`, `rating smallint NULL` (the rating at that time), `liked bool`, `note text` (1–500), `source text` (`manual · import · scrobble`), timestamps. Indexes: `(user_id, consumed_on DESC, id DESC)` (the diary order), `(user_id, media_id, consumed_on)`, `(media_id, created_at DESC)`. Partition by hash(user_id) at scale. Entries are history: clearing a status or rating never deletes them.
 
-### `backlog_items` ✅ — ordered intent ("want to watch / listen")
+### `backlog_items` ✅, ordered intent ("want to watch / listen")
 
-PK `(user_id, media_id)`, `position text COLLATE "C"` (a fractional-index key, ADR-016: base-62 digits in ASCII order, no trailing zero digit, `^[0-9A-Za-z]{1,64}$`), `note` (1–280), `added_at`. Indexes: `(user_id, position)`, `(user_id, added_at DESC, media_id DESC)`, `(media_id)`. Only films, series, albums and tracks can be queued (service), at most 2,000 per user. Appending or prepending grows a key by one digit per ~60 inserts; inserting into the same gap again and again by one digit per ~5 — when a key would pass 40 characters the whole backlog is renumbered with evenly spaced keys (`evenKeys`). Removed automatically when the work is completed or started (service).
+PK `(user_id, media_id)`, `position text COLLATE "C"` (a fractional-index key, ADR-016: base-62 digits in ASCII order, no trailing zero digit, `^[0-9A-Za-z]{1,64}$`), `note` (1–280), `added_at`. Indexes: `(user_id, position)`, `(user_id, added_at DESC, media_id DESC)`, `(media_id)`. Only films, series, albums and tracks can be queued (service), at most 2,000 per user. Appending or prepending grows a key by one digit per ~60 inserts; inserting into the same gap again and again by one digit per ~5, when a key would pass 40 characters the whole backlog is renumbered with evenly spaced keys (`evenKeys`). Removed automatically when the work is completed or started (service).
 
 ### `media_stats` ✅
 
@@ -282,9 +282,9 @@ PK `(list_id, user_id)`, `created_at`; indexes `list_likes (user_id, created_at 
 Indexes: `UNIQUE (dedupe_key)`, `(actor_id, bumped_at DESC, id DESC)` (the per-person probe and the profile page), `(entity_id)` (removing an activity with its subject). CHECKs: verb and scope in their sets, `media_id` set exactly for the verbs about a work, `scope` set exactly for `favourited`, `like_count >= 0`.
 There is no payload, stored visibility or soft delete (ADR-033): the subject is the source of truth. `entity_id` is not a foreign key (it points at tables by verb), so the nightly job removes rows whose subject is gone; reads never show them anyway. Account erasure cascades the actor's rows; rows that announce following an erased account are removed with it.
 
-### `activity_likes` ✅ — PK `(activity_id, user_id)`, both CASCADE; `(user_id, created_at DESC)` for erasure. `activities.like_count` is changed by atomic deltas and repaired nightly.
+### `activity_likes` ✅, PK `(activity_id, user_id)`, both CASCADE; `(user_id, created_at DESC)` for erasure. `activities.like_count` is changed by atomic deltas and repaired nightly.
 
-### `feed_entries` ⏳ (scale path, not built) — `(user_id, activity_id)` PK, hash partitioned by user_id.
+### `feed_entries` ⏳ (scale path, not built): `(user_id, activity_id)` PK, hash partitioned by user_id.
 
 ## 9. Notifications (Phase 9)
 
@@ -298,7 +298,7 @@ There is no payload, excerpt or stored visibility (ADR-036): the subject and the
 
 `notification_id → notifications CASCADE`, `actor_id → users CASCADE`, `created_at`; PK `(notification_id, actor_id)`; indexes `(notification_id, created_at DESC, actor_id DESC)` (the latest three) and `(actor_id)` (retracting one person, erasing an account). The latest three people a viewer can see are read per notification; a person the viewer blocked or muted, or whose account is gone, is skipped.
 
-### `notification_preferences` ✅ — PK `(user_id, type)`, `in_app bool default true`, `updated_at`; `type` CHECKed. Sparse: no row means the default (on). Designed, not built: `email` and `push` columns for the channels that do not exist yet (ARCHITECTURE.md § Notifications).
+### `notification_preferences` ✅, PK `(user_id, type)`, `in_app bool default true`, `updated_at`; `type` CHECKed. Sparse: no row means the default (on). Designed, not built: `email` and `push` columns for the channels that do not exist yet (ARCHITECTURE.md § Notifications).
 
 ## 10. Moderation (Phase 10)
 
@@ -381,34 +381,104 @@ A **viewing** of a work is one of: a diary entry (its `consumed_on`, its `is_rep
 
 ### `user_stats` (extended)
 
-`liked_count`, `in_progress_count`, `paused_count`, `dropped_count` (series), `backlog_count` — the person's current state, maintained like the rest. **`stats_checked_at`** says the person's rows above are a complete, valid baseline; NULL means rebuild them before trusting them (index `(stats_checked_at NULLS FIRST)` serves the nightly job). Trigger `users_stats_row` gives every new account its row with the baseline set (an account with nothing tracked has a valid empty one); the migration did the same for existing accounts without tracking data and left the rest NULL.
+`liked_count`, `in_progress_count`, `paused_count`, `dropped_count` (series), `backlog_count`: the person's current state, maintained like the rest. **`stats_checked_at`** says the person's rows above are a complete, valid baseline; NULL means rebuild them before trusting them (index `(stats_checked_at NULLS FIRST)` serves the nightly job). Trigger `users_stats_row` gives every new account its row with the baseline set (an account with nothing tracked has a valid empty one); the migration did the same for existing accounts without tracking data and left the rest NULL.
 
 ### How the rows are kept
 
 One SQL query defines what any set of a person's works contributes to all three places (`modules/statistics/contribution.ts`). `tracking.run` gives each transaction a `StatsTracker`: `touch(ids)` before a work's rows are written records its contribution now; `settle()` computes it again and applies the difference as atomic deltas, in the same transaction, in a savepoint (a fault clears the baseline instead of failing the write). A full recompute is the same query over all the person's works, diffed against what is stored. `statistics.reconcile` (nightly) rebuilds people without a baseline, then re-checks those checked longest ago; a merge of works clears the baseline of everyone who tracked them. Catalog changes (a genre added, a runtime filled in, an adult flag) reach the numbers at the next rebuild.
 
-## 13. Taste (Phase 13)
+## 13. Taste (Phase 13, migration `0013_taste`)
 
-- `user_taste_features` — `(user_id, feature_type, feature_id)` → `weight real`, `evidence_count`, `computed_at`.
-- `taste_matches` — `(user_a, user_b)` PK with `CHECK (user_a < user_b)`, `score smallint (0..100)`, `confidence real`, `components jsonb`, `explanation jsonb`, `computed_at`. Index `(user_b, score DESC)` and `(user_a, score DESC)` for people-like-you.
+Everything here cascades with its account. The arithmetic and the reasons are in ARCHITECTURE.md § 9.
 
-## 14. Recommendations & Moods (Phase 14)
+### `user_taste`
 
-- `recommendations` — `(user_id, media_id)` PK, `score`, `sources text[]`, `reasons jsonb`, `computed_at`.
-- `recommendation_feedback` — `(user_id, media_id)` PK, `feedback (dismissed · not_interested · already_seen)`.
-- `media_tag_votes` — `(media_id, genre_id, user_id)` PK for community mood/theme tagging; aggregated into `media_genres.weight` with `source='community'`.
+`user_id` PK → users CASCADE, `computed_at` (when the profile was worked out), `titles` and `rated` (what it is read from, `0 ≤ rated ≤ titles`), `rating_mean real` (10–100, NULL exactly when `rated = 0`), `matches_computed_at` (when the person's list of similar people was last worked out). Index `(computed_at)` serves the nightly rotation. A row exists from a person's first profile.
 
-## 15. Discussions (Phase 15)
+### `user_taste_features`
 
-- `discussions` — `id`, `media_id NULL`, `person_id NULL` (exclusive arc), `author_id`, `title (5..200)`, `body (≤20000)`, `contains_spoilers`, `spoiler_through_media_id`, `reply_count`, `score`, `last_activity_at`, `is_pinned`, `is_locked`, `moderation_state`, `deleted_at`, timestamps.
-- `discussion_replies` — `id`, `discussion_id CASCADE`, `author_id`, `parent_reply_id` (depth ≤ 3 enforced in service), `body`, `score`, `moderation_state`, `deleted_at`, timestamps.
-- `discussion_votes`, `discussion_reply_votes` — PK `(target_id, user_id)`, `value smallint CHECK (value IN (-1, 1))`.
+`(user_id, feature_type, feature_id)` PK: `feature_type` one of `kind`, `genre`, `format`, `decade`, `director`, `creator`, `actor`, `artist`; `feature_id` is a genre id, a person id, a decade (`1990`) or a kind (`film`); `weight real` (`> 0`, `≤ 1`, unit length within a type), and the figures it was worked out from: `works` (`> 0`), `rated_count` (`≤ works`), `rating_sum` (`≤ 100 × rated_count`). Only the strongest traits of a type are stored (`TASTE_TRAIT_LIMITS`: 4 / 24 / 8 / 14 / 30 / 30 / 40 / 40, about 190 rows at most). Replaced as a whole under the person's tracking lock. Index `(feature_type, feature_id, weight DESC)` is the way into "who else leans towards this" for candidate search.
+
+### `taste_feature_df`
+
+`(feature_type, feature_id)` PK → `people int > 0`: how many people have each trait stored, counted by `taste.maintain` from `user_taste_features` (the document frequency behind a trait's rarity). A trait nobody has is absent.
+
+### `taste_matches`
+
+`(user_a, user_b)` PK, both → users CASCADE, `CHECK (user_a < user_b)`: one row per pair, read by both people's lists. `score smallint` (0–100), `confidence real` (0–1), `co_rated` (titles rated by both), `loved_together` (favourites in common), `computed_at`. Indexes `(user_a, score DESC, user_b)` and `(user_b, score DESC, user_a)` serve a person's list as two range scans; `(computed_at)` serves the nightly deletion of rows older than 30 days. It is a cache of what the match page works out afresh: nothing reads it for an explanation, and eligibility (blocks, mutes, privacy) is applied again whenever it is read. (The first design kept `components` and `explanation` as JSON; the page works those out on demand, so they are not stored.)
+
+### `user_stats.stats_changed_at`
+
+`timestamptz`, NULL until the statistics first change: stamped by the function that applies statistics changes (`statistics/repository.ts: apply`), under the person's tracking lock, in the same transaction. A profile is stale when it is older than this. Partial index on the non-null rows serves the 15-minute job. The migration stamps everyone who already has statistics, so the first job builds their profiles.
+
+## 14. Recommendations & Moods (Phase 14, migration `0014_recommendations_moods`)
+
+The arithmetic and the reasons are in ARCHITECTURE.md § 9 and 9a.
+
+### `genres` (moods)
+
+Fifteen rows of type `mood` seeded by the migration (`MOODS` in the contracts; a test keeps them equal), `applies_to` the kinds the mood is for. Browse's genre list, the statistics and taste read only `genre` and `format`, so moods never show there.
+
+### `media_moods`
+
+`(media_id → media CASCADE, mood_id → genres CASCADE)` PK: `derived real` (0–1, what the work's genres suggest, set hourly), `votes int ≥ 0` (people who tagged it, banned accounts excluded), `score real` **generated** `1 − (1 − derived) × (1 − votes::real / (votes + 2))`, `updated_at`. CHECK: `derived` in 0–1, `votes ≥ 0`, `derived > 0 OR votes > 0` (a row nothing speaks for is deleted). Index `(mood_id, score DESC NULLS LAST, media_id DESC NULLS LAST)`. Top-level films, series and albums only.
+
+### `media_tag_votes`
+
+`(media_id → media RESTRICT, mood_id → genres CASCADE, user_id → users CASCADE)` PK, `created_at`. Index `(user_id, media_id)` serves "my tags on this work" and the five-a-work limit. A catalog row is merged or hidden, never deleted, so the work reference restricts (as for tracking); the merge tool moves the rows.
+
+### `recommendations`
+
+`(user_id → users CASCADE, media_id → media CASCADE)` PK: `category` (`film`, `series`, `anime`, `album`), `score real > 0` (the score a pick was chosen at, after the diversity pass), `sources text[]` (non-empty, among `content`, `neighbours`, `following`, `related`, `popular`), `reasons jsonb` (an array of stored reasons, ids only: `{type:'trait', trait:{type,id}}` or `{type:'related', relation, role, mediaId, rating}`), `computed_at`. At most 40 per category per person. Indexes `(user_id, score DESC, media_id DESC)`, `(user_id, category, score DESC, media_id DESC)` and `(computed_at)` (the nightly deletion of picks older than fourteen days). It is a cache: eligibility (listed, not theirs, not hidden) and the people behind a pick are applied again whenever it is read.
+
+### `recommendation_feedback`
+
+`(user_id → users CASCADE, media_id → media RESTRICT)` PK: `feedback` (`dismissed`, `not_interested`, `already_seen`), `created_at`. Indexes `(media_id)` (the merge) and `(user_id, created_at DESC)` (the hidden list). Private to the person.
+
+### `user_taste.recs_computed_at`
+
+`timestamptz`, NULL until the person's picks were first worked out; the picks are stale when it is older than `user_taste.computed_at` (the profile changed) or six hours.
+
+## 15. Discussions (Phase 15, migration `0015_discussions`)
+
+Replies are `comments`, not a new table (ADR-065): the comment system already has authors, one level of replies, likes, edits, tombstones, mentions, reports and notifications, and a discussion is one more thing a comment can hang under.
+
+### `discussions` ✅
+
+`id` (UUIDv7), `author_id → users CASCADE`, `media_id → media RESTRICT` **or** `person_id → people RESTRICT` (exclusive arc: `discussions_subject_check`), `subject_id` (**generated**: `coalesce(media_id, person_id)`; UUIDs do not collide across tables, so one set of indexes serves a work's list and a person's), `title` (1–140, empty only once deleted), `body` (≤ 10 000, may be empty: a question can be a title alone), `contains_spoilers`, `spoiler_through_media_id → media RESTRICT` (a scope needs the flag; a person's discussion has no spoilers: `discussions_spoiler_scope_check`), `vote_count`, `reply_count` (live, visible replies of every level; both ≥ 0), `moderation_state` (`visible · hidden · removed`, as everywhere), `pinned_at` / `pinned_by → users SET NULL`, `locked_at` / `locked_by → users SET NULL` / `locked_by_staff` (moderators' locks only they lift), `last_activity_at` (the sort key of "active"; only ever increases), `edited_at`, `deleted_at`, timestamps (`updated_at` by trigger). Deleting keeps the row and erases `title` and `body`; the nightly job removes tombstones after 30 days.
+
+Indexes, all partial on `deleted_at IS NULL AND moderation_state = 'visible'`: per subject `(subject_id, last_activity_at DESC, id DESC)`, `(subject_id, created_at DESC, id DESC)` and `(subject_id, vote_count DESC, created_at DESC, id DESC)` (the three orders of a work's page); `(subject_id, pinned_at DESC)` for the pinned; the same three orders without the subject for the community page (`discussions_recent_idx`, `discussions_created_idx`, `discussions_top_idx`). Also `(author_id, created_at DESC)` (the hourly cap), partial indexes on `media_id`, `person_id` and `spoiler_through_media_id` (the merge tool and the RESTRICT checks), on deleted rows (the purge) and on moderated rows (the moderators' lists and counts). Every `DESC` is declared `NULLS LAST` and every query that should use one says so.
+
+### `discussion_votes` ✅
+
+PK `(discussion_id CASCADE, user_id CASCADE)`, `created_at`; `(user_id, created_at DESC)` for erasure. Up-votes only. `discussions.vote_count` moves by atomic deltas guarded by `INSERT … ON CONFLICT DO NOTHING`.
+
+### Changes to older tables
+
+- `comments.discussion_id → discussions CASCADE`; `comments_subject_check` is now `num_nonnulls(review_id, list_id, discussion_id) = 1`; `comments_discussion_idx (discussion_id, created_at, id) WHERE parent_id IS NULL AND discussion_id IS NOT NULL`; the trigger `comments_validate_parent` also compares `discussion_id` (a reply goes under a top-level comment of the same discussion).
+- `reports_entity_type_check` and `moderation_actions_entity_type_check` allow `discussion`; `notifications_entity_type_check` allows `discussion` and `notifications_type_entity_check` lets a `mention` point at one.
+- Nothing is added to `media_stats`: a work's page lists its discussions by index and shows no total.
+
+## 15b. Imports (migration `0016_imports`)
+
+### `imports` ✅
+
+`id` (UUIDv7), `user_id → users CASCADE`, `source` (`letterboxd`), `status` (`queued`, `running`, `done`, `failed`, `cancelled`), `total`, and the counters `processed` (= `imported + not_found + failed`), `imported`, `added` (new to the catalog), `not_found`, `failed` (`imports_counts_check`), `lease_until` (the worker's hold on it), `created_at`, `started_at`, `finished_at`. A person has at most one open import: partial unique `imports_open_key (user_id) WHERE status IN ('queued','running')`. `imports_user_idx (user_id, created_at DESC)`. Finished imports are deleted after 90 days; open ones nobody touched for 3 days are closed (nightly, `conversation.maintain`).
+
+### `import_items` ✅
+
+One row per film: `import_id → imports CASCADE`, `position` (file order), `name`, `year`, `payload jsonb` (the rating, viewings, like, watchlist flag and review), `state` (`pending`, `done`, `not_found`, `failed`), `attempts` (tries that ended in a provider outage; given up at 3), `media_id → media SET NULL`, `reason`. `import_items_run_idx (import_id, state, attempts, position)` serves "the next films to do".
+
+### Changes to older tables
+
+- `media_film_title_key_idx` and `media_film_original_title_key_idx`: expression indexes on `regexp_replace(lower(immutable_unaccent(title)), '[^a-z0-9]+', '', 'g')` for top-level films, so a title is found again with case, accents and punctuation set aside.
+- `diary_entries.source = 'import'` (allowed since Phase 5, and left out of the trending index) is now written.
 
 ## 16. Recap & Badges (Phase 16)
 
-- `yearly_recaps` — `(user_id, year)` PK, `data jsonb`, `generated_at`, `version`.
-- `badges` — `code PK`, `name`, `description`, `criteria jsonb`.
-- `user_badges` — `(user_id, badge_code)` PK, `awarded_at`.
+- `yearly_recaps`: `(user_id, year)` PK, `data jsonb`, `generated_at`, `version`.
+- `badges`: `code PK`, `name`, `description`, `criteria jsonb`.
+- `user_badges`: `(user_id, badge_code)` PK, `awarded_at`.
 
 ---
 

@@ -200,7 +200,7 @@ describe('trending', () => {
   });
 });
 
-describe('explore — shelves of works', () => {
+describe('explore: shelves of works', () => {
   it('trending lists what is trending, hottest first, and only top-level works', async () => {
     const a = await film(word());
     const b = await film(word());
@@ -324,7 +324,7 @@ describe('explore — shelves of works', () => {
   });
 });
 
-describe('explore — popular with people you follow', () => {
+describe('explore: popular with people you follow', () => {
   it('needs an account', async () => {
     expect((await as(null).get('/v1/explore/following')).statusCode).toBe(401);
   });
@@ -422,7 +422,7 @@ describe('explore — popular with people you follow', () => {
   });
 });
 
-describe('explore — lists and reviews', () => {
+describe('explore: lists and reviews', () => {
   const makeList = async (owner: SignedUpUser, title: string, visibility = 'public') => {
     const created = await as(owner).post('/v1/lists', { title, visibility });
     expect(created.statusCode, created.body).toBe(201);
@@ -502,7 +502,7 @@ describe('explore — lists and reviews', () => {
   });
 });
 
-describe('browse — sorts and decades', () => {
+describe('browse: sorts and decades', () => {
   const sorted = async (query: string) => {
     const pages: MediaSummary[] = [];
     let cursor: string | null = null;

@@ -286,7 +286,7 @@ export function MergeTool() {
       <div className="grid gap-4 md:grid-cols-2">
         <Picker
           entity={entity}
-          label="The duplicate — it will become a redirect"
+          label="The duplicate (it will become a redirect)"
           chosen={from}
           onChoose={(candidate) => {
             setFrom(candidate);
@@ -392,6 +392,7 @@ function movedSentence(result: MergeResult): string {
       ? `${counts.trackers.toLocaleString('en')} people’s ratings and statuses`
       : null,
     counts.reviews ? `${counts.reviews.toLocaleString('en')} reviews` : null,
+    counts.discussions ? `${counts.discussions.toLocaleString('en')} discussions` : null,
     counts.listItems ? `${counts.listItems.toLocaleString('en')} list entries` : null,
   ].filter(Boolean);
   return parts.length > 0 ? `${parts.join(', ')} moved with it.` : 'Nothing else needed to move.';

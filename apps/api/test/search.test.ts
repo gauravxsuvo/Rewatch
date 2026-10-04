@@ -52,7 +52,7 @@ const settings = (user: SignedUpUser, column: string, value: string | boolean) =
     [user.id, value],
   );
 
-describe('search — works', () => {
+describe('search: works', () => {
   it('matches word prefixes, ignoring case and accents', async () => {
     const w = word();
     const id = await film(`Amélie ${w} Poulain`);
@@ -247,7 +247,7 @@ describe('search — works', () => {
   });
 });
 
-describe('search — people', () => {
+describe('search: people', () => {
   it('finds people and bands by name, accents ignored, and not merged-away ones', async () => {
     const w = word('pers');
     const real = await works.person(`Zoë ${w}`);
@@ -258,7 +258,7 @@ describe('search — people', () => {
   });
 });
 
-describe('search — members', () => {
+describe('search: members', () => {
   it('finds by username prefix and by display name, best first', async () => {
     const w = word('mem');
     const exact = await member(w);
@@ -341,7 +341,7 @@ describe('search — members', () => {
   });
 });
 
-describe('search — lists', () => {
+describe('search: lists', () => {
   const makeList = async (
     owner: SignedUpUser,
     title: string,
@@ -415,7 +415,7 @@ describe('search — lists', () => {
   });
 });
 
-describe('search — reviews', () => {
+describe('search: reviews', () => {
   const write = async (
     author: SignedUpUser,
     body: string,
@@ -506,7 +506,7 @@ describe('search — reviews', () => {
   });
 });
 
-describe('search — access', () => {
+describe('search: access', () => {
   it('answers anonymous visitors, and does not set cookies or leak the viewer', async () => {
     const w = word('anon');
     await film(w);

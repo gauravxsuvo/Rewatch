@@ -71,7 +71,7 @@ export function SignupForm({ next }: { next: string }) {
         minLength={10}
         required
         error={fieldErrors.password}
-        hint="At least 10 characters — a few unrelated words work well."
+        hint="At least 10 characters. A few unrelated words work well."
       />
       <div className="flex flex-col gap-1.5">
         <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-muted">

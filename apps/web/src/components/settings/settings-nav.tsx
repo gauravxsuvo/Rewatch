@@ -8,6 +8,7 @@ const TABS = [
   { href: '/settings/profile', label: 'Profile' },
   { href: '/settings/privacy', label: 'Privacy' },
   { href: '/settings/notifications', label: 'Notifications' },
+  { href: '/settings/import', label: 'Import' },
   { href: '/settings/account', label: 'Account' },
   { href: '/settings/security', label: 'Security' },
 ] as const;
@@ -15,7 +16,10 @@ const TABS = [
 export function SettingsNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Settings" className="mt-8 flex gap-6 border-b border-line">
+    <nav
+      aria-label="Settings"
+      className="mt-8 flex gap-6 overflow-x-auto whitespace-nowrap border-b border-line"
+    >
       {TABS.map((tab) => {
         const active = pathname === tab.href;
         return (

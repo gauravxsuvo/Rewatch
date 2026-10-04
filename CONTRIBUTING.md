@@ -1,7 +1,7 @@
 # Contributing to Rewatch
 
 Rewatch is a TypeScript monorepo (`apps/api`, `apps/web`, `packages/contracts`). Start with
-[README.md](README.md) to run it, and [plan.md](plan.md) for what is built and what is next —
+[README.md](README.md) to run it, and [plan.md](plan.md) for what is built and what is next:
 it is the single source of truth for progress.
 
 ## Branches and commits
@@ -27,7 +27,7 @@ it is the single source of truth for progress.
 ## Releases
 
 A release is a version number, a changelog entry, a tag, a GitHub Release page, and the
-deploy — and one click does all of it.
+deploy, and one click does all of it.
 
 1. Make sure `main` is green on the **Actions** tab.
 2. **Actions → Release → Run workflow.** Choose `patch` for fixes, `minor` for new features,
@@ -51,7 +51,7 @@ branch because only a release moves `production`.
 **Rolling back:** run the Release workflow forward with the fix, or, in a hurry, point the
 `production` branch back at the previous tag:
 `git push --force origin vX.Y.Z^{commit}:refs/heads/production` (the platform redeploys it).
-A migration that already ran is not undone — write a new one.
+A migration that already ran is not undone, write a new one.
 
 ## Database changes
 

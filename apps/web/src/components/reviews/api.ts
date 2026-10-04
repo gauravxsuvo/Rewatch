@@ -12,10 +12,11 @@ import type {
 import { apiClient } from '@/lib/api/client';
 
 /** What a thread of comments hangs under. */
-export type CommentSubject = { kind: 'review' | 'list'; id: string };
+export type CommentSubject = { kind: 'review' | 'list' | 'discussion'; id: string };
 
+const SUBJECT_ROUTE = { review: 'reviews', list: 'lists', discussion: 'discussions' } as const;
 const subjectPath = (subject: CommentSubject) =>
-  `/${subject.kind === 'review' ? 'reviews' : 'lists'}/${subject.id}/comments`;
+  `/${SUBJECT_ROUTE[subject.kind]}/${subject.id}/comments`;
 
 /** Calls to the reviews and comments API from the browser. */
 export const reviewsApi = {
@@ -34,14 +35,17 @@ export const reviewsApi = {
   like: (id: string) => apiClient<LikeResult>(`/reviews/${id}/like`, { method: 'POST' }),
   unlike: (id: string) => apiClient<LikeResult>(`/reviews/${id}/like`, { method: 'DELETE' }),
 
-  comments: (subject: CommentSubject, cursor?: string | null) => {
+  /** `reveal` lifts the spoiler shield of a discussion the viewer chose to read. */
+  comments: (subject: CommentSubject, cursor?: string | null, reveal = false) => {
     const query = new URLSearchParams({ limit: '20' });
     if (cursor) query.set('cursor', cursor);
+    if (reveal) query.set('reveal', 'true');
     return apiClient<Page<Comment>>(`${subjectPath(subject)}?${query}`);
   },
-  replies: (commentId: string, cursor?: string | null) => {
+  replies: (commentId: string, cursor?: string | null, reveal = false) => {
     const query = new URLSearchParams({ limit: '20' });
     if (cursor) query.set('cursor', cursor);
+    if (reveal) query.set('reveal', 'true');
     return apiClient<Page<Comment>>(`/comments/${commentId}/replies?${query}`);
   },
   addComment: (subject: CommentSubject, body: CommentCreateBody) =>

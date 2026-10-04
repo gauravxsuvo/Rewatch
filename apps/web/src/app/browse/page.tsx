@@ -10,12 +10,15 @@ import {
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { Suspense } from 'react';
+import { BrowseFilterBar } from '@/components/discovery/browse-filters';
 import { MediaCard, MediaGrid } from '@/components/media/media-card';
 import { single } from '@/components/media/media-route';
-import { FilterChips } from '@/components/tracking/filter-chips';
+import { GridSkeleton } from '@/components/media/skeletons';
+import { NextArrow } from '@/components/ui/icons';
 import { apiServer } from '@/lib/api/server';
 import { cn } from '@/lib/cn';
-import { DECADES, decadeLabel, SORT_LABEL } from '@/lib/discovery';
+import { browseHref, DECADES, decadeLabel, SORT_LABEL, type BrowseFilters } from '@/lib/discovery';
 import { cleanQuery, searchHref } from '@/lib/search';
 
 export const metadata: Metadata = {
@@ -30,21 +33,60 @@ const TABS: Array<{ kind: SluggedKind | undefined; label: string }> = [
   { kind: 'album', label: 'Albums' },
 ];
 
-interface Filters {
-  kind?: string;
-  genre?: string;
-  sort?: MediaSort;
-  decade?: number;
-  cursor?: string;
-}
+/** The works for the filters, read behind a skeleton so the page around them appears at once. */
+async function Results({ filters }: { filters: BrowseFilters }) {
+  const { kind, genre, sort, decade, cursor } = filters;
+  const query = new URLSearchParams({ limit: '30' });
+  if (kind) query.set('kind', kind);
+  if (genre) query.set('genre', genre);
+  if (sort) query.set('sort', sort);
+  if (decade) query.set('decade', String(decade));
+  if (cursor) query.set('cursor', cursor);
+  const page = await apiServer<Page<MediaSummary>>(`/media?${query}`).catch(() => null);
+  const square = kind === 'album' || kind === 'track';
 
-function href(filters: Filters) {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(filters)) {
-    if (value !== undefined && value !== '') query.set(key, String(value));
+  if (!page) {
+    return (
+      <p className="text-muted">The catalog is unavailable right now. Try again in a moment.</p>
+    );
   }
-  const string = query.toString();
-  return string ? `/browse?${string}` : '/browse';
+  return (
+    <>
+      {page.items.length === 0 ? (
+        <div className="rounded-2xl px-6 py-16 text-center ring-1 ring-inset ring-line">
+          <p className="font-display text-2xl">Nothing here yet.</p>
+          <p className="mt-2 text-muted">
+            Try another genre, decade or kind
+            {sort === 'rating' ? ' (top rated needs three ratings)' : ''}.
+          </p>
+          <div className="mt-6 flex justify-center">
+            <Link
+              href={browseHref({ kind })}
+              className="text-sm font-medium text-accent underline underline-offset-4"
+            >
+              Clear filters
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <MediaGrid shape={square ? 'square' : 'poster'}>
+          {page.items.map((item) => (
+            <MediaCard key={item.id} media={item} uniform={!kind} />
+          ))}
+        </MediaGrid>
+      )}
+      {page.nextCursor ? (
+        <div className="mt-12">
+          <Link
+            href={browseHref({ ...filters, cursor: page.nextCursor })}
+            className="text-sm font-medium text-muted hover:text-fg"
+          >
+            More <NextArrow />
+          </Link>
+        </div>
+      ) : null}
+    </>
+  );
 }
 
 export default async function BrowsePage({ searchParams }: PageProps<'/browse'>) {
@@ -67,22 +109,10 @@ export default async function BrowsePage({ searchParams }: PageProps<'/browse'>)
   const rawDecade = Number(single(params.decade));
   const decade = (DECADES as readonly number[]).includes(rawDecade) ? rawDecade : undefined;
   const cursor = single(params.cursor);
+  const filters: BrowseFilters = { kind, genre, sort, decade, cursor };
 
-  const query = new URLSearchParams({ limit: '30' });
-  if (kind) query.set('kind', kind);
-  if (genre) query.set('genre', genre);
-  if (sort) query.set('sort', sort);
-  if (decade) query.set('decade', String(decade));
-  if (cursor) query.set('cursor', cursor);
-
-  const [page, genres] = await Promise.all([
-    apiServer<Page<MediaSummary>>(`/media?${query}`).catch(() => null),
-    apiServer<GenreList>(`/genres${kind ? `?kind=${kind}` : ''}`),
-  ]);
+  const genres = await apiServer<GenreList>(`/genres${kind ? `?kind=${kind}` : ''}`);
   const activeGenre = genres.items.find((g) => g.slug === genre);
-  const square = kind === 'album' || kind === 'track';
-  const here = (changes: Partial<Filters>) =>
-    href({ kind, genre, sort, decade, ...changes, cursor: undefined });
 
   return (
     <div className="mx-auto w-full max-w-6xl px-5 pb-24 pt-12 sm:px-8 sm:pt-16">
@@ -93,7 +123,7 @@ export default async function BrowsePage({ searchParams }: PageProps<'/browse'>)
           </h1>
           <p className="mt-3 text-muted">
             Films, series, anime and albums
-            {decade ? ` from the ${decadeLabel(decade)}` : ''} —{' '}
+            {decade ? ` from the ${decadeLabel(decade)}` : ''},{' '}
             {sort ? SORT_LABEL[sort].toLowerCase() : 'newest first'}.
           </p>
         </div>
@@ -120,7 +150,7 @@ export default async function BrowsePage({ searchParams }: PageProps<'/browse'>)
           return (
             <Link
               key={tab.label}
-              href={href({ kind: tab.kind, sort, decade })}
+              href={browseHref({ kind: tab.kind, sort, decade })}
               aria-current={current ? 'page' : undefined}
               className={cn(
                 '-mb-px shrink-0 border-b-2 pb-3 text-sm font-medium transition-colors',
@@ -133,86 +163,13 @@ export default async function BrowsePage({ searchParams }: PageProps<'/browse'>)
         })}
       </nav>
 
-      <div className="mt-6 flex flex-col gap-3">
-        <FilterChips
-          scrollable
-          label="Order"
-          chips={MEDIA_SORTS.map((value) => ({
-            label: SORT_LABEL[value],
-            href: here({ sort: value === 'newest' ? undefined : value }),
-            active: (sort ?? 'newest') === value,
-          }))}
-        />
-        <FilterChips
-          scrollable
-          label="Decade"
-          chips={[
-            {
-              label: 'Any decade',
-              href: here({ decade: undefined }),
-              active: decade === undefined,
-            },
-            ...DECADES.map((value) => ({
-              label: decadeLabel(value),
-              href: here({ decade: value }),
-              active: decade === value,
-            })),
-          ]}
-        />
-      </div>
-
-      <ul aria-label="Genres" className="mt-6 flex flex-wrap gap-2">
-        {genres.items.map((item) => {
-          const current = item.slug === genre;
-          return (
-            <li key={item.slug}>
-              <Link
-                href={here({ genre: current ? undefined : item.slug })}
-                aria-current={current ? 'true' : undefined}
-                className={cn(
-                  'inline-flex h-8 items-center rounded-full px-3.5 text-sm transition-colors',
-                  current
-                    ? 'bg-fg text-bg'
-                    : item.type === 'format'
-                      ? 'font-medium text-fg ring-1 ring-inset ring-line-strong hover:bg-surface-2'
-                      : 'text-muted ring-1 ring-inset ring-line hover:text-fg hover:ring-line-strong',
-                )}
-              >
-                {item.name}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <BrowseFilterBar genres={genres.items} filters={filters} />
 
       <div className="mt-10">
-        {!page ? (
-          <p className="text-muted">The catalog is unavailable right now. Try again in a moment.</p>
-        ) : page.items.length === 0 ? (
-          <div className="rounded-2xl px-6 py-16 text-center ring-1 ring-inset ring-line">
-            <p className="font-display text-2xl">Nothing here yet.</p>
-            <p className="mt-2 text-muted">
-              Try another genre, decade or kind
-              {sort === 'rating' ? ' (top rated needs three ratings)' : ''}.
-            </p>
-          </div>
-        ) : (
-          <MediaGrid shape={square ? 'square' : 'poster'}>
-            {page.items.map((item) => (
-              <MediaCard key={item.id} media={item} uniform={!kind} />
-            ))}
-          </MediaGrid>
-        )}
-        {page?.nextCursor ? (
-          <div className="mt-12">
-            <Link
-              href={href({ kind, genre, sort, decade, cursor: page.nextCursor })}
-              className="text-sm font-medium text-muted hover:text-fg"
-            >
-              More →
-            </Link>
-          </div>
-        ) : null}
+        {/* Keyed by the filters, so changing one shows the skeleton again. */}
+        <Suspense key={browseHref(filters)} fallback={<GridSkeleton count={12} />}>
+          <Results filters={filters} />
+        </Suspense>
       </div>
     </div>
   );

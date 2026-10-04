@@ -1,4 +1,4 @@
-# Rewatch — API
+# Rewatch: API
 
 REST + JSON, versioned under `/v1`. Interactive OpenAPI docs are served at `/v1/docs` (generated from the same Zod schemas the server validates with). Status column: ✅ implemented · ⏳ designed.
 
@@ -9,14 +9,14 @@ REST + JSON, versioned under `/v1`. Interactive OpenAPI docs are served at `/v1/
 ### Transport
 
 - Base URL: `http://localhost:4000/v1` in development. The web app proxies `/api/v1/*` → API so browser requests are same-origin.
-- Request bodies: `application/json` only (mutations with other content types are rejected — part of CSRF defence). Uploads use dedicated `multipart/form-data` endpoints.
+- Request bodies: `application/json` only (mutations with other content types are rejected, part of CSRF defence). Uploads use dedicated `multipart/form-data` endpoints.
 - Field naming: `camelCase` in JSON.
 - Timestamps: ISO-8601 UTC strings. Dates without time: `YYYY-MM-DD`.
 - IDs: UUID strings. Media, people and lists are also addressable by slug.
 
 ### Authentication
 
-- Web: `rewatch_session` cookie (`__Host-rewatch_session` in production) — HttpOnly, SameSite=Lax, Path=/, Secure in production — set by signup/login.
+- Web: `rewatch_session` cookie (`__Host-rewatch_session` in production): HttpOnly, SameSite=Lax, Path=/, Secure in production, set by signup/login.
 - Native clients: `Authorization: Bearer <token>`; the token is returned by signup/login when the body has `"client": "native"` (no cookie is set then). A Bearer header takes precedence over a cookie.
 - Sessions expire after 30 days unused (sliding) and at most 180 days after sign-in. A request with an expired or revoked cookie gets a cookie-clearing `Set-Cookie`.
 - **CSRF:** any unsafe request (`POST/PUT/PATCH/DELETE`) whose `Origin` is not allow-listed is rejected with `403 csrf_rejected` (this also blocks login CSRF); unsafe requests authenticated by **cookie** must carry an allowed `Origin`. Bodies must be `application/json` (`text/plain` → 415).
@@ -86,7 +86,7 @@ Breaking changes → `/v2`. Additive changes (new fields, endpoints) are made in
 
 ## 2. Endpoints
 
-### Health — Phase 1
+### Health (Phase 1)
 
 | Method | Path               | Auth | Description                                                                                   | Status |
 | ------ | ------------------ | ---- | --------------------------------------------------------------------------------------------- | ------ |
@@ -94,7 +94,7 @@ Breaking changes → `/v2`. Additive changes (new fields, endpoints) are made in
 | GET    | `/v1/health/ready` | –    | Readiness: checks DB; 503 with `unavailable` if down                                          | ✅     |
 | GET    | `/v1/docs`         | –    | OpenAPI UI (`/v1/docs/json` for spec)                                                         | ✅     |
 
-### Auth — Phase 2
+### Auth (Phase 2)
 
 | Method | Path                           | Body / notes                                                                                                                                                                                                                                                                                                                         | Per-IP limit | Status |
 | ------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ | ------ |
@@ -117,9 +117,9 @@ Breaking changes → `/v2`. Additive changes (new fields, endpoints) are made in
 
 Endpoints that take `password` / `currentPassword` for a signed-in account are also throttled per account (5 failures → progressive block).
 
-### Media & People — Phase 3 ✅
+### Media & People (Phase 3) ✅
 
-Catalog reads are public (no auth). The API never emits web URLs: every media summary carries an `address` — `{ kind, slug, path }`, e.g. `{ "kind": "series", "slug": "severance", "path": [1, 4] }` for S1E4 — from which clients build links. Merged duplicates resolve to their target; adult works are not served.
+Catalog reads are public (no auth). The API never emits web URLs: every media summary carries an `address`: `{ kind, slug, path }`, e.g. `{ "kind": "series", "slug": "severance", "path": [1, 4] }` for S1E4, from which clients build links. Merged duplicates resolve to their target; adult works are not served.
 
 | Method | Path                                             | Description                                                                                                                                                                                                        | Status |
 | ------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
@@ -135,18 +135,18 @@ Catalog reads are public (no auth). The API never emits web URLs: every media su
 | GET    | `/v1/people/:slug/credits?role=&limit=&cursor=`  | filmography / discography newest first; track credits roll up into their album                                                                                                                                     | ✅     |
 | POST   | `/v1/admin/catalog/import`                       | moderator: `{ provider, kind: film\|series\|album, externalId }` → 202 `{ queued: true }`; 400 `provider_disabled` / `unsupported_kind`; audited; 60/min                                                           | ✅     |
 
-### Profiles & Social — Phase 4 ✅
+### Profiles & Social (Phase 4) ✅
 
 Profiles respect the owner's privacy settings server-side; anything a viewer may not see is `null` in the response, and lists the viewer may not see are **404**. A user who blocked the viewer does not exist for them (404 everywhere). Deactivated and banned accounts are 404. `avatarUrl` / `bannerUrl` are paths on the API origin (`/v1/files/…`).
 
 | Method        | Path                                           | Description                                                                                                                                                                                                                             | Status |
 | ------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
 | GET           | `/v1/users/:username`                          | profile: identity, details (if allowed), `isPrivate`, counts, `relationship` (`isSelf, following: none\|pending\|accepted, followedBy, blocking, muting`; null when anonymous), `access { details, favourites, connections }`           | ✅     |
-| PATCH         | `/v1/me/profile`                               | `{ displayName?, bio?, pronouns?, location?, websiteUrl? }` — partial; `""` clears; control/bidi characters rejected; website normalised to `https://`; http(s) only                                                                    | ✅     |
+| PATCH         | `/v1/me/profile`                               | `{ displayName?, bio?, pronouns?, location?, websiteUrl? }`: partial; `""` clears; control/bidi characters rejected; website normalised to `https://`; http(s) only                                                                     | ✅     |
 | PUT / DELETE  | `/v1/me/avatar`, `/v1/me/banner`               | **raw image body** (`Content-Type: image/jpeg\|png\|webp`, ≤ 5 MB; 413/415 otherwise) → `{ url }`. Format is sniffed from the bytes; the image is re-encoded to WebP (avatar 512², banner 1500×500), metadata stripped. 20 uploads/hour | ✅     |
 | GET           | `/v1/files/:folder/:name`                      | an uploaded image (`immutable`, cached for a year); only server-issued keys                                                                                                                                                             | ✅     |
 | GET / PATCH   | `/v1/me/settings`                              | privacy & preferences (partial PATCH). Turning `requireFollowApproval` off accepts all pending requests                                                                                                                                 | ✅     |
-| GET           | `/v1/users/:username/favourites`               | `{ categories: [{ category, items: [{ position, media \| person }] }] }` — all six categories in order                                                                                                                                  | ✅     |
+| GET           | `/v1/users/:username/favourites`               | `{ categories: [{ category, items: [{ position, media \| person }] }] }`: all six categories in order                                                                                                                                   | ✅     |
 | PUT           | `/v1/me/favourites/:category`                  | `{ items: [{ mediaId } \| { personId }] }` (≤ 5, ordered) replaces the category; 400 `invalid_favourite` with `details.fields` for wrong kinds/duplicates/unknown ids                                                                   | ✅     |
 | POST / DELETE | `/v1/users/:username/follow`                   | follow → `{ status: accepted \| pending }` (idempotent); 400 `cannot_follow_self`, 409 `blocked` (you blocked them), 404 if they blocked you. DELETE unfollows or withdraws a request (idempotent)                                      | ✅     |
 | GET           | `/v1/users/:username/followers` · `/following` | paginated user summaries, newest first; hides blocked and hidden accounts                                                                                                                                                               | ✅     |
@@ -157,7 +157,7 @@ Profiles respect the owner's privacy settings server-side; anything a viewer may
 
 Follow/block/mute: 120 requests / 15 min per client IP. Following and editing require a non-suspended account (`write` guard).
 
-### Tracking — Phase 5 ✅
+### Tracking (Phase 5) ✅
 
 Everything about the viewer's own state is under `/me`; other people's diary, ratings and backlog follow their privacy settings (anything hidden is a **404**, like a missing user). Writes need a non-suspended account. Ratings are `10…100` in steps of 10 (half-stars); `null` clears.
 
@@ -166,7 +166,7 @@ Everything about the viewer's own state is under `/me`; other people's diary, ra
 | GET            | `/v1/me/media/:mediaId`          | the viewer's state: `status`, `rating`, `liked`, `completionCount`, first/last completed dates, `inBacklog`, `allowedStatuses`, `verb` (watch / listen), `progress` (series & seasons: `{ completed, total }` aired episodes)                                                                 | ✅     |
 | PUT            | `/v1/me/media/:mediaId`          | `{ status?, rating?, liked? }` partial upsert (`null` clears; at least one field). 400 `invalid_status` when the kind does not have the status. Completing a series/season marks its aired episodes; `status: null` unmarks them. 600 / 15 min                                                | ✅     |
 | DELETE         | `/v1/me/media/:mediaId`          | clears status, rating and like → the empty state (diary entries and the backlog are kept)                                                                                                                                                                                                     | ✅     |
-| GET            | `/v1/me/media/:mediaId/progress` | series / season only: `{ completed, total, children: [{ id, completed, total }] }` — children with progress (seasons of a series; watched episodes of a season)                                                                                                                               | ✅     |
+| GET            | `/v1/me/media/:mediaId/progress` | series / season only: `{ completed, total, children: [{ id, completed, total }] }`: children with progress (seasons of a series; watched episodes of a season)                                                                                                                                | ✅     |
 | POST           | `/v1/me/media/:mediaId/progress` | series / season only: `{ mode: "complete" \| "clear", through?: episodeId }` → `{ state, progress }`. `through` marks every aired episode up to and including that one, in series order (400 `invalid_progress` if it is not one). 60 / 15 min                                                | ✅     |
 | GET            | `/v1/media/:id/stats`            | public: `{ ratingCount, ratingAverage (out of 5), histogram[10], completedCount, inProgressCount, backlogCount, likeCount, reviewCount }`                                                                                                                                                     | ✅     |
 | POST           | `/v1/me/diary`                   | `{ mediaId, consumedOn?, isRepeat?, rating?, liked?, note? }` → 201 `{ entry, state }`. Marks the work completed; `rating` / `liked` (absent = unchanged) become your current ones and are recorded on the entry. `consumedOn` defaults to today (UTC), ≤ one day ahead, ≥ 1900. 300 / 15 min | ✅     |
@@ -175,12 +175,12 @@ Everything about the viewer's own state is under `/me`; other people's diary, ra
 | GET            | `/v1/users/:username/ratings`    | rated works, `sort` = `recent` (default) \| `highest`, filter `kind`; includes the like flag (privacy: "ratings & likes")                                                                                                                                                                     | ✅     |
 | GET            | `/v1/users/:username/backlog`    | filters `kind` (film, series, album, track), sort `position` (default: the owner's order) \| `added` \| `release` \| `popularity` (completed by most people until Phase 11)                                                                                                                   | ✅     |
 | POST           | `/v1/me/backlog`                 | `{ mediaId, note?, to?: "first" \| "last" }` → 201 (200 if already queued; idempotent). 400 `not_backlog_kind` for seasons and episodes, 409 `backlog_full` at 2,000 items. Adding to the end by default                                                                                      | ✅     |
-| PATCH          | `/v1/me/backlog/:mediaId`        | `{ after?, before?, to?, note? }` — place it next to neighbours that are in your backlog (`after` and/or `before`) or at an end (`to`, not combined with them), and/or edit the note. 400 `invalid_placement`                                                                                 | ✅     |
+| PATCH          | `/v1/me/backlog/:mediaId`        | `{ after?, before?, to?, note? }`: place it next to neighbours that are in your backlog (`after` and/or `before`) or at an end (`to`, not combined with them), and/or edit the note. 400 `invalid_placement`                                                                                  | ✅     |
 | DELETE         | `/v1/me/backlog/:mediaId`        | idempotent → 204. A work also leaves the backlog by itself when it is completed or started                                                                                                                                                                                                    | ✅     |
 
 Profiles (`GET /v1/users/:username`) report which sections the viewer may open in `access.diary / ratings / backlog`. Diary entries carry `reviewId` (the live review linked to the entry, or `null`).
 
-### Reviews & Comments — Phase 6 ✅
+### Reviews & Comments (Phase 6) ✅
 
 A review is one person's long-form take on one work (one per person per work, ADR-027). Reviews and comments are as visible as the author's **profile**: hidden or private profiles, deactivated or banned accounts, and blocks in either direction make them a **404** (never a 403); in lists they are simply left out. Writes need a non-suspended account. Nothing a viewer may not read is ever sent: the text of a spoiler review the viewer has not got through is `null` with `shielded: true` (ADR-028).
 
@@ -206,7 +206,7 @@ A review (`Review`) carries: `id`, `media` (summary), `author` (summary), `ratin
 
 Spoilers. A review marked `containsSpoilers` is shielded from a viewer unless they are the author, asked for `?reveal=true`, have `showSpoilers = always`, or (`progress`, the default) have got through what it spoils: for a film, album or track, they finished it; for a series or season review "through" a season or episode, they watched that episode or any later one in the series (for a season: finished it, or watched an episode of a later one), or finished the series; with no scope, they finished the work. Specials (season 0) are covered only by watching them. `showSpoilers = never` shields every spoiler review until the viewer asks. Comments are not shielded by the API (the web hides them behind the same shield).
 
-### Lists — Phase 7 ✅
+### Lists (Phase 7) ✅
 
 A list is a curated, ordered collection of works and people. Who can open one depends on its `visibility` (ADR-031): `public` lists are as visible as the owner's profile (and are the only ones listed on profiles and under works), `unlisted` ones open for anyone with the link, `private` ones for the owner only. A list the viewer may not open is a **404** (never a 403), as is anything of an account that is hidden, blocked either way, deactivated or banned. Writes need a non-suspended account.
 
@@ -230,12 +230,12 @@ A list (`List`) carries: `id`, `slug` (fixed at creation), `owner` (summary), `t
 | GET    | `/v1/lists/:id/comments`          | top-level comments, oldest first (see Comments above); `POST` adds one or a reply                                                                                                                                                                                                    | ✅     |
 | GET    | `/v1/users/:username/lists`       | `sort` = `recent` (default) or `popular`; the owner sees all their lists, anyone else the public ones (404 when the profile is hidden)                                                                                                                                               | ✅     |
 | GET    | `/v1/media/:mediaId/lists`        | public lists that contain a work ("lists containing this"); `sort` = `popular` (default) or `recent`                                                                                                                                                                                 | ✅     |
-| GET    | `/v1/me/lists`                    | your lists, most recently changed first; with `?mediaId=`, each entry says which item holds that work (`itemId`) — what an "add to list" picker needs                                                                                                                                | ✅     |
+| GET    | `/v1/me/lists`                    | your lists, most recently changed first; with `?mediaId=`, each entry says which item holds that work (`itemId`): what an "add to list" picker needs                                                                                                                                 | ✅     |
 | GET    | `/v1/me/saved-lists`              | lists you saved, newest save first; those you can no longer open drop out                                                                                                                                                                                                            | ✅     |
 
 Concurrency. Every change to a list or its items bumps `version` (the response of an item change carries the new one). Sending the `version` you loaded makes a stale edit a 409 instead of a lost update; leaving it out is allowed (placement is relative to neighbours, so concurrent reorders merge). Comments on a list are the same `Comment` shape with `listId` set and `reviewId` null; a comment hangs under exactly one of the two.
 
-### Feed — Phase 8 ✅
+### Feed (Phase 8) ✅
 
 | Method | Path                           | Description                                                                                                                                                                                                                                                                                                                                                                         | Status |
 | ------ | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -256,7 +256,7 @@ An activity is a discriminated union on `verb`; every one has `id`, `actor`, `at
 
 Paging is keyset on `(at, id)`: no activity is returned twice; one that moves up while you page may be missed until you refresh.
 
-### Notifications — Phase 9 ✅
+### Notifications (Phase 9) ✅
 
 | Method | Path                              | Description                                                                                                                                                                                                                                                                                          | Status |
 | ------ | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -268,7 +268,7 @@ Paging is keyset on `(at, id)`: no activity is returned twice; one that moves up
 
 A notification is a discriminated union on `type`; every one has `id`, `actors` (the latest people you can see, newest first, at most 3), `actorCount` (everyone behind it), `at` (when it happened or last gained a person), `read`:
 
-- `follow` · `follow_request` · `follow_accepted` — nothing more (the people are the point)
+- `follow` · `follow_request` · `follow_accepted`: nothing more (the people are the point)
 - `review_like` → `review` (`id`, `author`, `media`)
 - `list_like` · `list_save` → `list` (`id`, `slug`, `title`, `owner`)
 - `comment` · `reply` · `comment_like` → `comment` (`id`, `excerpt`, `on`: `{ kind: 'review', review }` or `{ kind: 'list', list }`)
@@ -277,7 +277,7 @@ A notification is a discriminated union on `type`; every one has `id`, `actors` 
 
 `excerpt` is the start of the comment (about 140 characters, one line) or `null` when the thread is under a spoiler review: the text is never in the response then. Likes, saves and follows are **grouped**: while a notification is unread, new people join it and it moves to the top; reading it closes it. Comments, replies, mentions and requests are one per event. Types: `follow` (someone follows you), `follow_request` (someone asks to follow your private account), `follow_accepted` (your request was approved), `review_like`, `list_like`, `list_save`, `comment_like`, `activity_like`, `comment` (on your review or list), `reply` (to your comment), `mention` (`@username` in a review or a comment; at most ten names per text; only the names an edit adds are told again). A person is told at most once per comment. Nothing is sent about your own actions, to someone who switched the type off, or between people who blocked each other; a muted person's notifications are not created. Paging is keyset on `(at, id)`; one that gained a person while you paged may be missed until you refresh.
 
-### Moderation — Phase 10 ✅
+### Moderation (Phase 10) ✅
 
 **Everyone signed in**
 
@@ -307,7 +307,7 @@ Reviews, comments and lists carry `moderation: null \| { state: hidden\|removed,
 | ------ | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
 | GET    | `/v1/admin/audit` | the raw audit trail (sign-ins, account events, staff changes, every decision), with the address each came from; `action` (a prefix such as `moderation.`), `actorId`; newest first | ✅     |
 
-**`POST /v1/admin/actions`** — `{ action, entityType, entityId, category?, message?, note?, until? }`:
+**`POST /v1/admin/actions`**: `{ action, entityType, entityId, category?, message?, note?, until? }`:
 
 | `action`        | on                      | does                                                                                                                                                                                                 | `message` (told to the person) |
 | --------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
@@ -321,7 +321,7 @@ Reviews, comments and lists carry `moderation: null \| { state: hidden\|removed,
 | `scrub`         | user (a profile)        | clears display name, bio, pronouns, location, website and both images                                                                                                                                | **required**                   |
 | `dismiss`       | any                     | closes the open reports with no action; nobody is told. 409 when there are none                                                                                                                      | –                              |
 
-`category` is one of the report reasons; `note` (≤ 2000) is for moderators only; `message` (≤ 1000) is what the person reads. Staff act only on people of **lower rank** and never on themselves (403). A decision closes **every** open report on the thing in the same transaction (`reports.status` becomes `actioned`, or `dismissed`), tells the person (a `moderation` notification, plus an email for warn, suspend, unsuspend, ban and unban), is appended to the log and mirrored into the audit trail — all or nothing. Moving a thing to the state it is already in, lifting a suspension that is not there, or deciding about something its author deleted is a 409 `moderation_conflict` (two moderators acting at once: one wins, the other reloads).
+`category` is one of the report reasons; `note` (≤ 2000) is for moderators only; `message` (≤ 1000) is what the person reads. Staff act only on people of **lower rank** and never on themselves (403). A decision closes **every** open report on the thing in the same transaction (`reports.status` becomes `actioned`, or `dismissed`), tells the person (a `moderation` notification, plus an email for warn, suspend, unsuspend, ban and unban), is appended to the log and mirrored into the audit trail, all or nothing. Moving a thing to the state it is already in, lifting a suspension that is not there, or deciding about something its author deleted is a 409 `moderation_conflict` (two moderators acting at once: one wins, the other reloads).
 
 **Notifications** gain `{ type: 'moderation', action, category, message, until, subject: { kind, label, path } | null }` with no people (`actors: []`); it has no preference switch (`GET /me/notification-preferences` lists the 11 types that do) and only its person ever reads it.
 
@@ -329,7 +329,7 @@ Reviews, comments and lists carry `moderation: null \| { state: hidden\|removed,
 
 **Staff are made from the command line**, never over HTTP: `npm run admin:role -w @rewatch/api -- <username> <user|moderator|admin>` (audited as `admin.role_changed`).
 
-### Search & Discovery — Phase 11 ✅
+### Search & Discovery (Phase 11) ✅
 
 **Open to anyone** (anonymous visitors included; search 240 a minute per address, Explore 120)
 
@@ -342,15 +342,15 @@ Reviews, comments and lists carry `moderation: null \| { state: hidden\|removed,
 
 What search never finds: lists that are not public, moderated lists and reviews, reviews **marked as containing spoilers**, adult or merged-away works, deactivated or banned accounts, people who blocked the viewer or were blocked by them, members whose profile is set to _private_, and anything of a profile the viewer may not enter (lists, reviews). A followers-only or approval-needed profile is found (`isPrivate: true` for the latter) so people can ask to follow.
 
-**Signed in** — adding what the catalog lacks (import on miss; these spend TMDB / AniList / MusicBrainz quota)
+**Signed in**: adding what the catalog lacks (import on miss; these spend TMDB / AniList / MusicBrainz quota)
 
-| Method | Path                       | Description                                                                                                                                                                                                                                                                                                                                                                                                                    | Status |
-| ------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| GET    | `/v1/catalog/lookup`       | `q`, `kind` = `film · series · album` → `{ items: [{ provider, kind, externalId, title, year, posterUrl, byline, overview, inCatalog }], unavailable }`: what the enabled providers have (anime comes from AniList, as series or films); `inCatalog` is the address of the work when it is already here; `unavailable` names a provider that did not answer in six seconds. 30 / minute per address; answers cached 15 minutes | ✅     |
-| POST   | `/v1/catalog/requests`     | `{ provider, kind, externalId }` → **200** `{ id: null, status: "ready", address }` when it is already in the catalog, **202** `{ id, status: "queued" }` otherwise. 400 `provider_disabled` (provider or kind not enabled), 429 `catalog_request_limit` (20 an hour per person), 503 `catalog_busy` (500 works already waiting). Needs a non-suspended account. Asking again for the same thing returns your open request     | ✅     |
-| GET    | `/v1/catalog/requests/:id` | `{ id, status: queued \| ready \| failed, address, reason }`; yours only (404). `reason`: `not_found` (the source has no such thing), `timeout` (nobody finished it within a day), … Poll about every 1.5 s                                                                                                                                                                                                                    | ✅     |
+| Method | Path                       | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Status |
+| ------ | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| GET    | `/v1/catalog/lookup`       | `q`, `kind` = `film · series · album · all` (`all` asks for the three in one request, each kept to its best eight) → `{ items: [{ provider, kind, externalId, title, year, posterUrl, byline, overview, inCatalog }], unavailable }`: what the enabled providers have (anime comes from AniList, as series or films); `inCatalog` is the address of the work when it is already here; `unavailable` names a provider that did not answer in six seconds. 30 / minute per address; answers cached 15 minutes | ✅     |
+| POST   | `/v1/catalog/requests`     | `{ provider, kind, externalId }` → **200** `{ id: null, status: "ready", address }` when it is already in the catalog, **202** `{ id, status: "queued" }` otherwise. 400 `provider_disabled` (provider or kind not enabled), 429 `catalog_request_limit` (20 an hour per person), 503 `catalog_busy` (500 works already waiting). Needs a non-suspended account. Asking again for the same thing returns your open request                                                                                  | ✅     |
+| GET    | `/v1/catalog/requests/:id` | `{ id, status: queued \| ready \| failed, address, reason }`; yours only (404). `reason`: `not_found` (the source has no such thing), `timeout` (nobody finished it within a day), … Poll about every 1.5 s                                                                                                                                                                                                                                                                                                 | ✅     |
 
-**Moderators** — the catalog merge tool (`role` ≥ moderator; a suspended moderator can read but not merge)
+**Moderators**: the catalog merge tool (`role` ≥ moderator; a suspended moderator can read but not merge)
 
 | Method | Path                                | Description                                                                                                                                                                                                                                                                                                                                | Status |
 | ------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
@@ -361,7 +361,7 @@ What search never finds: lists that are not public, moderated lists and reviews,
 
 After a merge the duplicate answers like the survivor: `GET /v1/media/:id`, `/media/by-slug/…` and `/people/:slug` follow the redirect (one hop, always), and the duplicate is gone from search, browse, Explore and lists.
 
-### Statistics — Phase 12 ✅
+### Statistics (Phase 12) ✅
 
 | Method | Path                        | Description                                                                                                                                                                                                                                                                                                |
 | ------ | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -369,25 +369,84 @@ After a merge the duplicate answers like the survivor: `GET /v1/media/:id`, `/me
 
 - `years`: the years with something in them, newest first.
 - `overview`: `works` (distinct titles), `viewings` (rewatches included), `rewatches`, `episodes`, `tracks`, `minutes`, `ratedCount`, `average` (out of 5), and `byKind` (works and minutes per category, whatever `kind` says).
-- `trend`: `{ unit: month | year, points: [{ at, titles, parts, minutes }] }` — the twelve months of a year (zeros included), or every year from the first to the last with something.
+- `trend`: `{ unit: month | year, points: [{ at, titles, parts, minutes }] }`: the twelve months of a year (zeros included), or every year from the first to the last with something.
 - `ratings`: `{ count, average, histogram }` (ten buckets, half a star first), **null** without access to the person's ratings.
 - `now`: `{ watching, paused, dropped, backlog, liked }`, all-time view only (else null); `backlog` is null without access to their backlog, `liked` without access to their ratings.
 - `top`: `genres`, `formats`, `directors`, `creators`, `actors`, `artists` (each up to `limit` entries `{ key, label, slug, domain, imageUrl, works, ratedCount, average }`) and `decades` (all of them, oldest first). With `rank=rating`, a list holds only entries with at least three rated works, best average first.
-- **Who may read it:** it follows the owner's **diary** setting — without access it is the same 404 as a missing user (private diary, blocks either way, private accounts, deactivated or banned). The rating figures (`ratings`, `average`, `ratedCount`, `now.liked`, the order by rating) follow the **ratings** setting and are null / ignored without access; the order of equal entries then never depends on ratings. Reading builds a person's rows once if they have none yet (existing accounts).
+- **Who may read it:** it follows the owner's **diary** setting, without access it is the same 404 as a missing user (private diary, blocks either way, private accounts, deactivated or banned). The rating figures (`ratings`, `average`, `ratedCount`, `now.liked`, the order by rating) follow the **ratings** setting and are null / ignored without access; the order of equal entries then never depends on ratings. Reading builds a person's rows once if they have none yet (existing accounts).
 - Errors: 400 `validation_failed` for a bad `period`, `kind`, `rank` or `limit`; 404 `not_found`.
 
-### Taste — Phase 13
+### Taste (Phase 13)
 
-`GET /v1/users/:username/taste` (Taste DNA), `GET /v1/taste/match/:username`, `GET /v1/me/taste/people`.
+Taste needs the person's **diary and ratings both open to the viewer**; otherwise it is the same 404 as a missing user (private or followers-only sections, blocks either way, private accounts, deactivated or banned people). There is no new setting.
 
-### Recommendations & Moods — Phase 14
+**`GET /v1/users/:username/taste`**: a person's Taste DNA. Open to visitors. Response: `{ username, ready, titles, rated, computedAt, mix, traits }`. `ready` is false below five titles (`TASTE_MIN_TITLES`; the traits may still be present). `mix` is the kinds they take in (`film`, `series`, `anime`, `album`); `traits` has `genres`, `formats`, `decades`, `directors`, `creators`, `actors` and `artists`, each a list of `{ type, key, label, slug, domain, imageUrl, strength, works, average }`, strongest first. `strength` is 1–100 relative to the strongest trait of the same type; `average` is their average rating (out of 5) of the titles with that trait. Reading a stale profile works it out first, so a change is seen at once. 120 requests a minute per address.
 
-`GET /v1/me/recommendations?kind=`, `POST /v1/me/recommendations/:mediaId/feedback`, `GET /v1/moods`, `GET /v1/moods/:slug?kind=`, `POST /v1/media/:id/tags` (vote).
+**`GET /v1/taste/match/:username`**: how well your taste matches theirs. Signed in; 401 without, 400 for yourself, 404 as above. Response: `{ username, status, need, yourTitles, theirTitles, score, confidence, components, coRated, lovedTogether, sharedLoves, disagreements, sharedTraits, theirs, yours }`.
 
-### Discussions — Phase 15
+- `status` is `ready`, `you_need_more` or `they_need_more` (fewer than `need` titles on that side); the rest is empty or null unless `ready`.
+- `score` is 0–100, `confidence` 0–1 (how much evidence backs it; low means an early read). `components` lists, in the order `features`, `ratings`, `loves`: `value` (0–100, the similarity; ratings go down to −100 for opposite opinions; null with nothing to compare), `weight` (the most it adds to the score: 0.40, 0.30, 0.30) and `confidence`; the points a part adds are `weight × confidence × value`, and they add up to the score.
+- `sharedLoves` (up to six titles both love, the least seen first) and `disagreements` (up to four titles rated at least 30 apart, widest first) are `{ media, you, them }` with both ratings (10–100, or null for a like); `sharedTraits`, `yours` and `theirs` are traits both lean towards, and traits that mark only you or only them.
+- It is worked out afresh on every request (the pair is also written to the cache the lists read). 60 requests a minute per address.
 
-`GET /v1/media/:id/discussions?sort=`, `POST /v1/discussions`, `GET/PATCH/DELETE /v1/discussions/:id`, `GET/POST /v1/discussions/:id/replies`, `PUT /v1/discussions/:id/vote`, `PUT /v1/discussion-replies/:id/vote`.
+**`GET /v1/me/taste/people?limit=`**: the people whose taste is closest to yours, best first (`limit` 1–30, default 12; 400 otherwise). Signed in. Response: `{ ready, need, titles, items }` where each item is `{ user, score, confidence, coRated, lovedTogether, traits, computedAt }`; `traits` are a few words for what you share. Never anyone you follow (or asked to), have blocked or muted, who blocked you, whose diary or ratings are closed to you, who has under five titles, or who scores under 20. The list is worked out when you open it and reused for six hours or until your own profile changes. 60 requests a minute per address.
 
-### Recap & Badges — Phase 16
+### Recommendations (Phase 14)
+
+**`GET /v1/me/recommendations?kind=&limit=`**: works picked for you, each with the reasons behind it. Signed in. `kind` = `film · series · anime · album` (exclusive categories; anime is not among the films or series), `limit` 1–48 (default 24; 400 otherwise). Response: `{ ready, need, titles, kind, personal, items }`. `ready` is false below five titles (`need`), and then `items` is what is well rated; `personal` is how many items were picked for you, the rest being well-rated works that fill the page (`sources` is `["popular"]`). Each item: `{ media, category, ratingAverage, ratingCount, sources, reasons }`; `sources` are the signals that carry it, strongest first (`content`, `neighbours`, `following`, `related`, `popular`); `reasons` has one to three of:
+
+- `{ type: 'trait', trait }`: it has a trait of your taste (a genre, a director, a decade…); `trait` is a Taste trait (`label`, `slug`, `works` and `average` are yours).
+- `{ type: 'related', relation, role, media, rating }`: related to something you loved: `role` `pick_is` (the pick is `relation` of `media`, e.g. a sequel of it) or `loved_is` (`media` is `relation` of the pick); `rating` is yours (10–100) or null for a like.
+- `{ type: 'neighbours', count }`: people with a taste like yours loved it.
+- `{ type: 'following', count, sample }`: people you follow loved it; `sample` is up to three of them.
+- `{ type: 'popular', average, ratings }`: nothing personal to say: how it is rated.
+
+Never a work you have watched, rated, liked, logged, queued or hidden; a person appears (named or counted) only while their ratings are open to you, they are not muted and no block exists, and a pick that rested only on people who can no longer be named is left out. Worked out when asked and kept six hours or until your profile changes. 60 requests a minute.
+
+**`PUT /v1/me/recommendations/:mediaId/feedback`**: body `{ feedback }`: `dismissed` (hide), `not_interested` (not for me) or `already_seen`. Hides the work from your picks and the mood pages for good; saying it again changes the answer. Response `{ mediaId, feedback }`. 404 for a work that is not a listed film, series or album. Not blocked by a suspension (a private preference). **`DELETE /v1/me/recommendations/:mediaId/feedback`**: brings it back (204, idempotent). **`GET /v1/me/recommendations/hidden?limit=`**: what you hid, latest first: `{ total, items: [{ media, feedback, at }] }` (`limit` 1–100, default 50). 240 writes a minute.
+
+### Moods (Phase 14)
+
+Open to visitors; signed in, the viewer's own state is used where it says so.
+
+- **`GET /v1/moods?kind=`**: `{ items: [{ slug, name, tagline, appliesTo, works }] }` for the fifteen moods (those a kind of work can have, if `kind` = `film · series · anime · album`), `works` being how many works are in each. 120 a minute.
+- **`GET /v1/moods/:slug?kind=&seen=&limit=&offset=`**: `{ mood, kind, hidingSeen, items, hasMore }`: the works that fit the mood, the best fit first (strength scaled by rating); each item is `{ media, fit, votes, ratingAverage, ratingCount }`, `fit` 0–100 and `votes` the people who tagged it. `seen` = `hide` (default; a signed-in person's watched, rated, liked, logged, queued and hidden works are left out) or `show`; `limit` 1–48 (default 24), `offset` 0–480. A kind the mood cannot have gives an empty list; an unknown mood is 404.
+- **`GET /v1/media/:id/moods`**: `{ items, available, canVote, reason, mine, limit }`: the moods the work has (`slug`, `name`, `fit`, `votes`, `mine`; your own tags are always included), the moods it can be given, whether you may tag it (`reason` `signed_out` or `not_seen` when not), how many you gave and the limit (5). 404 unless it is a listed film, series or album.
+- **`PUT /v1/media/:id/moods/:slug`**: tag a work (same response as the read); only people who rated, liked or finished it (403 otherwise), a mood the work can have (404 otherwise), at most five per work (409 `too_many_moods`); idempotent. **`DELETE`** takes your tag back (idempotent). Refused to suspended accounts; 60 a minute. Nothing in any response says who tagged what.
+
+### Discussions (Phase 15) ✅
+
+A discussion is a conversation started about **one work** (a film, series, season, episode, album or track) **or one person**. Its replies are `comments` hanging under it, so they are read, written, edited, liked, deleted and reported with the comment routes. Discussions are as visible as the author's **profile** (like reviews: private profiles, blocks either way, deactivated or banned authors, and works hidden as adult or merged away make a **404**, never a 403; lists leave them out). Writes need a non-suspended account. Lists carry **no text** (`DiscussionSummary`: `id`, `subject`, `author`, `title`, `containsSpoilers`, `voteCount`, `replyCount`, `votedByMe`, `pinned`, `locked`, `createdAt`, `lastActivityAt`, `moderation`); the page adds `body`, `shielded`, `spoilerThrough`, `editedAt`, `lockedByStaff` and `permissions` (`edit`, `delete`, `lock`, `pin`, `reply`, `vote`, decided by the server for this viewer).
+
+| Method       | Path                                      | Description                                                                                                                                                                                                                                                                                                                        |
+| ------------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET          | `/discussions?sort=&kind=&limit=&cursor=` | The community page: every discussion the viewer may see. `sort` = `active` (latest reply first, default) · `new` · `top` (most voted); `kind` = `film · series · album · person` (series includes seasons and episodes, album its tracks). Open to visitors.                                                                       |
+| GET          | `/media/:id/discussions?sort=`            | A work's discussions. The **pinned** ones (three at most) come first on the first page only, then the rest in the order asked. 404 for a work that is hidden, merged away or missing.                                                                                                                                              |
+| GET          | `/people/:slug/discussions?sort=`         | A person's discussions (a merged person's address leads to the survivor).                                                                                                                                                                                                                                                          |
+| POST         | `/discussions`                            | Start one: `{ mediaId \| personId, title (1–140, one line), body? (≤10 000), containsSpoilers?, spoilerThroughMediaId? }`. **Ten an hour per person** (429 `rate_limited`). A person's discussion cannot carry spoilers (400 `spoilers_need_a_work`); a scope needs the flag and a series or season (400 `invalid_spoiler_scope`). |
+| GET          | `/discussions/:id?reveal=`                | The discussion. A viewer behind its spoiler shield gets `body: null`, `shielded: true`, and **no replies**, unless `reveal=true` (the shield protects people from stumbling on a spoiler; it is not access control, as for reviews).                                                                                               |
+| PATCH        | `/discussions/:id`                        | Edit your title, text and spoiler settings (not once moderators acted on it: 409 `content_moderated`).                                                                                                                                                                                                                             |
+| DELETE       | `/discussions/:id`                        | Delete yours: the text goes at once, the replies become unreachable, the tombstone is removed after 30 days.                                                                                                                                                                                                                       |
+| PUT / DELETE | `/discussions/:id/vote`                   | Vote for it / take the vote back (idempotent). Up-votes only; 400 `own_content` for your own. Response `{ voted, voteCount }`.                                                                                                                                                                                                     |
+| PUT / DELETE | `/discussions/:id/lock`                   | Close it to new replies / open it again: its author, or a moderator. What moderators closed only they open (403 `locked_by_staff`). 409 on a discussion moderators hid. Returns the discussion.                                                                                                                                    |
+| PUT / DELETE | `/discussions/:id/pin`                    | Pin it to the top of its work or person / unpin it. **Moderators only**; three per work or person (409 `pin_limit`). A moderator's lock or pin is written to the audit trail.                                                                                                                                                      |
+| GET          | `/discussions/:id/comments?reveal=`       | Top-level replies, oldest first (empty while the viewer is shielded and has not asked). Replies to a reply: `GET /comments/:id/replies` (also takes `reveal`).                                                                                                                                                                     |
+| POST         | `/discussions/:id/comments`               | Reply (`{ body, parentId? }`, one level deep). 409 `discussion_locked` when closed. Tells the author of the discussion, the author of the reply replied to and anyone named with `@username`.                                                                                                                                      |
+
+Errors: 400 `validation_failed`, 401, 403 `account_suspended`, 404 `not_found`, 409 as above, 429. The author of a discussion cannot delete other people's replies (they can report them); the author of a reply, and moderators through a decision, can. Hiding, removing and restoring a discussion or a reply is a moderator decision (`entityType` `discussion` / `comment`, see Moderation); people report a discussion with `POST /v1/reports` and `entityType: 'discussion'`.
+
+### Imports (Letterboxd) ✅
+
+The browser reads a Letterboxd export (the ZIP, or its CSV files) and sends one row per film; the worker matches each film to a work, adds the ones the catalog lacks from the wider catalog, and applies the history. Nothing is announced to followers.
+
+| Method | Path                        | Description                                                                                                                                                                                                                                                                                                                                                                                                                       | Status |
+| ------ | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| POST   | `/v1/me/imports`            | `{ source: 'letterboxd', items: [{ name, year \| null, rating?, watched?, liked?, watchlist?, entries?: [{ date, rating?, rewatch?, note? }], review? }] }` (1 to 6000 films, body up to 8 MB) → 202 `{ id, source, status, total, processed, imported, added, notFound, failed, createdAt, finishedAt }`. 409 `import_running` while one is queued or running; 429 `too_many_imports` after five in a day. 10 / hour per address | ✅     |
+| GET    | `/v1/me/imports/latest`     | `{ import: {…} \| null, unmatched: [{ name, year, reason }] }`: the latest import and (up to 300 of) the films it left out (`reason`: `not_found`, `not_trackable`, `unavailable`, `error`)                                                                                                                                                                                                                                       | ✅     |
+| POST   | `/v1/me/imports/:id/cancel` | Stops an import of yours that is queued or running (what was done stays); 404 for anyone else's                                                                                                                                                                                                                                                                                                                                   | ✅     |
+
+What is applied, for each film: an existing rating is kept (a rating is set only if there is none), a like is added, a viewing is logged only if no entry exists for that day (`diary_entries.source = 'import'`), a film with a rating, viewings or "watched" is marked watched, a film only on the watchlist joins the backlog in order, and a review is written only if you have none for the film.
+
+### Recap & Badges (Phase 16)
 
 `GET /v1/users/:username/recap/:year`, `GET /v1/users/:username/badges`.

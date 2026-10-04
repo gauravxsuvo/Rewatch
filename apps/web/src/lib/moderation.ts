@@ -42,6 +42,7 @@ const REASONS: Record<ReportEntityType, ReportReason[]> = {
   review: ['spam', 'harassment', 'hate', 'spoilers', 'sexual', 'violence', 'other'],
   comment: ['spam', 'harassment', 'hate', 'spoilers', 'sexual', 'violence', 'other'],
   list: ['spam', 'harassment', 'hate', 'sexual', 'violence', 'other'],
+  discussion: ['spam', 'harassment', 'hate', 'spoilers', 'sexual', 'violence', 'other'],
   user: ['spam', 'harassment', 'hate', 'sexual', 'violence', 'impersonation', 'other'],
 };
 
@@ -52,6 +53,7 @@ export const NOUN: Record<ReportEntityType, string> = {
   review: 'review',
   comment: 'comment',
   list: 'list',
+  discussion: 'discussion',
   user: 'profile',
 };
 
@@ -70,7 +72,7 @@ export function safePath(path: string | null | undefined): string | null {
   return path;
 }
 
-/** What the author reads on top of their own moderated review, comment or list. */
+/** What the author reads on top of their own moderated review, comment, list or discussion. */
 export function noticeHeadline(notice: Pick<ModerationNotice, 'state'>, noun: string): string {
   return notice.state === 'removed'
     ? `Moderators removed this ${noun}. Only you can see this notice.`

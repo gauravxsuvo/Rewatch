@@ -17,7 +17,7 @@ const STARTER_LOCK_KEY = 7_201_005;
 /**
  * The background worker: runs queued jobs (emails, purges, imports, reconciliation),
  * owns the cron schedules and queue maintenance. It has its own connection pools, so a
- * slow job never starves requests — whether it runs in its own process (`worker.ts`)
+ * slow job never starves requests, whether it runs in its own process (`worker.ts`)
  * or inside the API's (`RUN_WORKER=true`, one container doing both).
  */
 export async function startWorker(

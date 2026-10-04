@@ -1,7 +1,7 @@
 # Rewatch
 
 **A social network built around taste in entertainment and culture.**
-Films, series, anime and music — track what you watch and listen to, rate and review it, build lists, follow people, and find people whose taste matches yours.
+Films, series, anime and music, track what you watch and listen to, rate and review it, build lists, follow people, and find people whose taste matches yours.
 
 > _This is where I keep my taste._
 
@@ -42,19 +42,19 @@ npm run dev                       # API on :4000, worker, web on :3000
 
 ## Scripts
 
-| Command                                                                     | What it does                                                                                                                       |
-| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`                                                               | API (watch) + worker (watch) + web (dev)                                                                                           |
-| `npm run build`                                                             | build all workspaces                                                                                                               |
-| `npm run typecheck`                                                         | `tsc --noEmit` in all workspaces                                                                                                   |
-| `npm run lint`                                                              | ESLint                                                                                                                             |
-| `npm test`                                                                  | all tests (API tests need Docker Postgres running)                                                                                 |
-| `npm run db:up` / `db:down`                                                 | start / stop local Postgres                                                                                                        |
-| `npm run db:generate`                                                       | generate a migration from schema changes (review the SQL!)                                                                         |
-| `npm run db:migrate`                                                        | apply migrations and install/sync the pg-boss job schema                                                                           |
-| `npm run db:seed`                                                           | import the curated fixture catalog (films, series, anime, albums)                                                                  |
-| `npm run db:import-popular`                                                 | import ~50 well-known works with real artwork from the enabled providers (needs `TMDB_API_KEY`, see ENVIRONMENT.md)                |
-| `npm run admin:role -w @rewatch/api -- <username> <user\|moderator\|admin>` | make someone a moderator or an admin (the only way: there is no API for it). They then see **Moderation** in the header (`/admin`) |
+| Command                                                                     | What it does                                                                                                                                |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                                                               | API (watch) + worker (watch) + web (dev)                                                                                                    |
+| `npm run build`                                                             | build all workspaces                                                                                                                        |
+| `npm run typecheck`                                                         | `tsc --noEmit` in all workspaces                                                                                                            |
+| `npm run lint`                                                              | ESLint                                                                                                                                      |
+| `npm test`                                                                  | all tests (API tests need Docker Postgres running)                                                                                          |
+| `npm run db:up` / `db:down`                                                 | start / stop local Postgres                                                                                                                 |
+| `npm run db:generate`                                                       | generate a migration from schema changes (review the SQL!)                                                                                  |
+| `npm run db:migrate`                                                        | apply migrations and install/sync the pg-boss job schema                                                                                    |
+| `npm run db:seed`                                                           | import the curated fixture catalog (films, series, anime, albums)                                                                           |
+| `npm run db:import-popular`                                                 | import about 270 well-known titles with real artwork from the enabled providers (needs `TMDB_API_KEY`, see ENVIRONMENT.md)                  |
+| `npm run admin:role -w @rewatch/api -- <username> <user\|moderator\|admin>` | make someone a moderator or an admin (the only way: there is no API for it). They then see **Moderation** in the side navigation (`/admin`) |
 
 ## Production
 
@@ -73,3 +73,7 @@ Versions follow [Semantic Versioning](https://semver.org/) and are written up in
 ## Testing
 
 `npm run test:scripts` tests the release tooling. API tests run against a real PostgreSQL: the test harness migrates a template database once, then every test file gets its own database cloned from it, so files run in parallel with full isolation. See [apps/api/test](apps/api/test).
+
+## Credits
+
+Film and series data and images come from [TMDB](https://www.themoviedb.org) (this product uses the TMDB API but is not endorsed or certified by TMDB), anime data from [AniList](https://anilist.co), and music data from [MusicBrainz](https://musicbrainz.org) with cover art from the Cover Art Archive. The interface icons are [Lucide](https://lucide.dev), used under the ISC licence, which allows free use including commercial use.

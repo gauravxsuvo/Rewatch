@@ -69,3 +69,55 @@ export function ratingLine(average: number | null, count: number): string | null
   if (average === null || count === 0) return null;
   return `${average.toFixed(1)} · ${count.toLocaleString('en')}`;
 }
+
+/** What the Browse page is filtered by (all of it lives in the address). */
+export interface BrowseFilters {
+  kind?: string;
+  genre?: string;
+  sort?: MediaSort;
+  decade?: number;
+  cursor?: string;
+}
+
+/** The Browse address for a set of filters; unset ones are left out. */
+export function browseHref(filters: BrowseFilters): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== '') query.set(key, String(value));
+  }
+  const string = query.toString();
+  return string ? `/browse?${string}` : '/browse';
+}
+
+export interface GenreGroup {
+  title: string;
+  items: Array<{ slug: string; name: string }>;
+}
+
+const SCREEN_KINDS = new Set(['film', 'series', 'season', 'episode']);
+
+/**
+ * The genre list as a few headed groups instead of one long row: formats (animation, EP…) are
+ * kept apart from genres, and film and TV apart from music. Where only one of film and TV or
+ * music is on offer (a kind is chosen) the headings do not need to say which.
+ */
+export function genreGroups(
+  items: Array<{ slug: string; name: string; type: string; appliesTo: readonly string[] }>,
+): GenreGroup[] {
+  const screen = (item: (typeof items)[number]) =>
+    item.appliesTo.some((kind) => SCREEN_KINDS.has(kind));
+  const both = items.some(screen) && items.some((item) => !screen(item));
+  const pick = (isScreen: boolean, type: 'format' | 'genre') =>
+    items
+      .filter(
+        (item) => screen(item) === isScreen && (item.type === 'format') === (type === 'format'),
+      )
+      .map(({ slug, name }) => ({ slug, name }));
+  const groups: GenreGroup[] = [
+    { title: both ? 'Film & TV format' : 'Format', items: pick(true, 'format') },
+    { title: both ? 'Film & TV genre' : 'Genre', items: pick(true, 'genre') },
+    { title: 'Release type', items: pick(false, 'format') },
+    { title: both ? 'Music genre' : 'Genre', items: pick(false, 'genre') },
+  ];
+  return groups.filter((group) => group.items.length > 0);
+}

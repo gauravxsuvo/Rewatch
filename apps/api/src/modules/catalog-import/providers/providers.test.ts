@@ -5,6 +5,7 @@ import { FIXTURE_CATALOG } from './fixture-catalog';
 import { FixtureProvider } from './fixture';
 import {
   normalizeMusicBrainz,
+  normalizeMusicBrainzRecordings,
   normalizeMusicBrainzSearch,
   pickRelease,
   type MbRelease,
@@ -316,6 +317,63 @@ describe('provider search results', () => {
         'https://coverartarchive.org/release-group/11111111-2222-4333-8444-555555555501/front-250',
     });
     expect(hits[1]).toMatchObject({ year: 2001, byline: 'A & B' });
+  });
+
+  it('MusicBrainz: a song is offered as the studio album it is on, each album once', () => {
+    const radiohead = [
+      { name: 'Radiohead', joinphrase: '', artist: { id: 'a', name: 'Radiohead' } },
+    ];
+    const group = (id: string, title: string, type = 'Album', secondary: string[] = []) => ({
+      id,
+      title,
+      'primary-type': type,
+      'secondary-types': secondary,
+      'first-release-date': '1997-05-21',
+    });
+    const recordings = [
+      {
+        id: 'r1',
+        title: 'Karma Police',
+        'artist-credit': radiohead,
+        releases: [
+          {
+            id: 'x1',
+            status: 'Official',
+            'release-group': group('g-comp', 'Best Of', 'Album', ['Compilation']),
+          },
+          {
+            id: 'x2',
+            status: 'Official',
+            'release-group': group('g-single', 'Karma Police', 'Single'),
+          },
+          { id: 'x3', status: 'Official', 'release-group': group('g-ok', 'OK Computer') },
+        ],
+      },
+      // The same album again, and a song that is only on a single.
+      {
+        id: 'r2',
+        title: 'Karma Police (live)',
+        'artist-credit': radiohead,
+        releases: [{ id: 'x4', 'release-group': group('g-ok', 'OK Computer') }],
+      },
+      {
+        id: 'r3',
+        title: 'Karma Police (demo)',
+        'artist-credit': radiohead,
+        releases: [{ id: 'x5', 'release-group': group('g-single', 'Karma Police', 'Single') }],
+      },
+    ];
+    const hits = normalizeMusicBrainzRecordings(recordings, 10);
+    expect(hits).toHaveLength(1);
+    expect(hits[0]).toMatchObject({
+      kind: 'album',
+      externalId: 'g-ok',
+      title: 'OK Computer',
+      year: 1997,
+      byline: 'Radiohead',
+      overview: 'Has the song “Karma Police”',
+    });
+    expect(normalizeMusicBrainzRecordings(recordings, 0)).toEqual([]);
   });
 
   it('the offline catalog finds titles by every word, ignoring accents and case', async () => {

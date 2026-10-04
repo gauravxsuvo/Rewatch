@@ -1,4 +1,5 @@
 import {
+  DiscussionErrorCode,
   ModerationErrorCode,
   ReviewErrorCode,
   type Comment,
@@ -12,6 +13,7 @@ import { AppError, notFound } from '../../lib/errors';
 import { isUuid } from '../../lib/ids';
 import { fileUrl } from '../../lib/storage';
 import type { Viewer } from '../auth/types';
+import type { DiscussionsService } from '../discussions/service';
 import type { ListsService } from '../lists/service';
 import { noticeOf } from '../moderation/notice';
 import { moderationRepository, type NoticeRow } from '../moderation/repository';
@@ -30,9 +32,13 @@ export interface CommentsServiceDeps {
   db: Database;
   reviews: ReviewsService;
   lists: ListsService;
+  discussions: DiscussionsService;
 }
 
 const commentNotFound = () => notFound('No such comment');
+
+const discussionLocked = () =>
+  new AppError(409, DiscussionErrorCode.Locked, 'This discussion is closed to new replies');
 
 function decodeCommentCursor(cursor: string | undefined): CommentCursor | null {
   return cursor
@@ -61,6 +67,7 @@ function present(
     id: row.id,
     reviewId: row.review_id,
     listId: row.list_id,
+    discussionId: row.discussion_id,
     parentId: row.parent_id,
     author: placeholder
       ? null
@@ -83,30 +90,57 @@ function present(
   };
 }
 
-export function createCommentsService({ db, reviews, lists }: CommentsServiceDeps) {
+/** What the thread hangs under, as far as the viewer may know it. */
+interface Found {
+  /** The author of the review or discussion, or the owner of the list: told of new comments. */
+  ownerId: string;
+  /** A discussion closed to new replies. */
+  locked: boolean;
+  /** A discussion whose replies the viewer may not read yet: it spoils what they have not seen. */
+  shielded: boolean;
+}
+
+export function createCommentsService({ db, reviews, lists, discussions }: CommentsServiceDeps) {
   /**
-   * The review or list exists for the viewer, or 404: comments are as visible as
-   * what they hang under. Returns who owns it.
+   * The review, list or discussion exists for the viewer, or 404: comments are as
+   * visible as what they hang under. `revealed` lifts a discussion's spoiler shield.
    */
   async function requireSubject(
     viewerId: string | null,
     subject: CommentSubject,
-  ): Promise<{ ownerId: string }> {
-    const found = await findSubject(viewerId, subject);
-    if (!found) throw notFound(subject.kind === 'review' ? 'No such review' : 'No such list');
+    revealed = false,
+  ): Promise<Found> {
+    const found = await findSubject(viewerId, subject, revealed);
+    if (!found) {
+      throw notFound(
+        { review: 'No such review', list: 'No such list', discussion: 'No such discussion' }[
+          subject.kind
+        ],
+      );
+    }
     return found;
   }
 
   async function findSubject(
     viewerId: string | null,
     subject: CommentSubject,
-  ): Promise<{ ownerId: string } | undefined> {
+    revealed = false,
+  ): Promise<Found | undefined> {
     if (subject.kind === 'review') {
       const stub = await reviews.visibleStub(viewerId, subject.id);
-      return stub ? { ownerId: stub.user_id } : undefined;
+      return stub ? { ownerId: stub.user_id, locked: false, shielded: false } : undefined;
     }
-    const stub = await lists.visibleStub(viewerId, subject.id);
-    return stub ? { ownerId: stub.owner_id } : undefined;
+    if (subject.kind === 'list') {
+      const stub = await lists.visibleStub(viewerId, subject.id);
+      return stub ? { ownerId: stub.owner_id, locked: false, shielded: false } : undefined;
+    }
+    const stub = await discussions.visibleStub(viewerId, subject.id);
+    if (!stub) return undefined;
+    return {
+      ownerId: stub.author_id,
+      locked: stub.locked,
+      shielded: await discussions.shieldedFor(viewerId, stub, revealed),
+    };
   }
 
   /**
@@ -178,13 +212,18 @@ export function createCommentsService({ db, reviews, lists }: CommentsServiceDep
   }
 
   return {
-    /** Top-level comments of a review or list, oldest first; replies are fetched per comment. */
+    /**
+     * Top-level comments of a review, list or discussion, oldest first; replies are
+     * fetched per comment. A discussion that spoils what the viewer has not seen
+     * has no replies for them (until they ask to see the spoilers).
+     */
     async list(
       viewer: Viewer | null,
       subject: CommentSubject,
-      query: { limit: number; cursor?: string },
+      query: { limit: number; cursor?: string; reveal?: boolean },
     ): Promise<Page<Comment>> {
-      await requireSubject(viewer?.userId ?? null, subject);
+      const found = await requireSubject(viewer?.userId ?? null, subject, query.reveal);
+      if (found.shielded) return { items: [], nextCursor: null };
       const rows = await repo.pageOfSubject(db, viewer?.userId ?? null, subject, {
         after: decodeCommentCursor(query.cursor),
         limit: query.limit,
@@ -196,11 +235,12 @@ export function createCommentsService({ db, reviews, lists }: CommentsServiceDep
     async replies(
       viewer: Viewer | null,
       commentId: string,
-      query: { limit: number; cursor?: string },
+      query: { limit: number; cursor?: string; reveal?: boolean },
     ): Promise<Page<Comment>> {
       const parent = await repo.topLevel(db, commentId);
       if (!parent) throw commentNotFound();
-      await requireSubject(viewer?.userId ?? null, subjectOf(parent));
+      const found = await requireSubject(viewer?.userId ?? null, subjectOf(parent), query.reveal);
+      if (found.shielded) return { items: [], nextCursor: null };
       const rows = await repo.pageOfReplies(db, viewer?.userId ?? null, commentId, {
         after: decodeCommentCursor(query.cursor),
         limit: query.limit,
@@ -218,13 +258,17 @@ export function createCommentsService({ db, reviews, lists }: CommentsServiceDep
       return { id: comment.id, author_id: comment.author_id };
     },
 
-    /** Comments on a review or list you can see; `parentId` makes it a reply (one level deep). */
+    /**
+     * Comments on a review, list or discussion you can see; `parentId` makes it a reply (one
+     * level deep). A discussion that is closed takes no new replies.
+     */
     async create(
       viewer: Viewer,
       subject: CommentSubject,
       body: CommentCreateBody,
     ): Promise<Comment> {
-      const { ownerId } = await requireSubject(viewer.userId, subject);
+      const { ownerId, locked } = await requireSubject(viewer.userId, subject);
+      if (locked) throw discussionLocked();
       let parentAuthorId: string | null = null;
       if (body.parentId) {
         const parent = await repo.visible(db, viewer.userId, body.parentId);
@@ -243,13 +287,19 @@ export function createCommentsService({ db, reviews, lists }: CommentsServiceDep
         parentAuthorId = parent.author_id;
       }
       const id = await db.transaction(async (tx) => {
+        if (subject.kind === 'discussion') {
+          // Replies to one discussion queue here, and a lock that lands meanwhile is honoured.
+          const state = await discussions.lockForReply(tx, subject.id);
+          if (!state) throw notFound('No such discussion');
+          if (state.locked) throw discussionLocked();
+        }
         const created = await repo.insert(tx, {
           authorId: viewer.userId,
           subject,
           parentId: body.parentId ?? null,
           body: body.body,
         });
-        await repo.adjustCommentCount(tx, subject, 1);
+        await repo.adjustCommentCount(tx, subject, 1, { bump: true });
         await notifyComment(tx, {
           id: created,
           authorId: viewer.userId,

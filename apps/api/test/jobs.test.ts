@@ -92,9 +92,14 @@ describe('pg-boss job queue', () => {
       { name: 'catalog.refresh', retry_limit: 2 },
       { name: 'conversation.maintain', retry_limit: 2 },
       { name: 'discovery.scores', retry_limit: 2 },
+      { name: 'import.run', retry_limit: 8 },
       { name: 'moderation.mail', retry_limit: 6 },
+      { name: 'moods.refresh', retry_limit: 1 },
+      { name: 'recommendations.maintain', retry_limit: 2 },
       { name: 'social.reconcile', retry_limit: 2 },
       { name: 'statistics.reconcile', retry_limit: 2 },
+      { name: 'taste.maintain', retry_limit: 2 },
+      { name: 'taste.refresh', retry_limit: 1 },
       { name: 'tracking.reconcile', retry_limit: 2 },
     ]);
   });
