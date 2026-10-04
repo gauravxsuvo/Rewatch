@@ -1,0 +1,11 @@
+# Normalise line endings: the repository stores LF, and so do the working files
+# (Windows checkouts included), so Prettier, Docker and CI all see the same bytes.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary

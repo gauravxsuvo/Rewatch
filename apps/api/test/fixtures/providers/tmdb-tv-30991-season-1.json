@@ -1,0 +1,41 @@
+{
+  "_id": "52571a9c19c29579400d4a0d",
+  "air_date": "1998-04-03",
+  "episodes": [
+    {
+      "air_date": "1998-10-24",
+      "episode_number": 1,
+      "id": 1056402,
+      "name": "Asteroid Blues",
+      "overview": "Spike and Jet chase a bounty to Tijuana on Mars.",
+      "runtime": 25,
+      "season_number": 1,
+      "still_path": "/still1.jpg"
+    },
+    {
+      "air_date": "1998-10-31",
+      "episode_number": 2,
+      "id": 1056403,
+      "name": "Stray Dog Strut",
+      "overview": "A bounty with a very unusual dog.",
+      "runtime": 25,
+      "season_number": 1,
+      "still_path": null
+    },
+    {
+      "air_date": "1998-11-07",
+      "episode_number": 3,
+      "id": 1056404,
+      "name": "Honky Tonk Women",
+      "overview": "",
+      "runtime": 25,
+      "season_number": 1,
+      "still_path": null
+    }
+  ],
+  "name": "Season 1",
+  "overview": "",
+  "id": 44771,
+  "poster_path": "/season1.jpg",
+  "season_number": 1
+}

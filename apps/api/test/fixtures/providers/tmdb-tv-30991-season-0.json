@@ -1,0 +1,21 @@
+{
+  "_id": "52571a9c19c29579400d4a0c",
+  "air_date": "1998-10-24",
+  "episodes": [
+    {
+      "air_date": "1998-10-24",
+      "episode_number": 1,
+      "id": 1056401,
+      "name": "Session XX: Mish-Mash Blues",
+      "overview": "A recap episode.",
+      "runtime": 24,
+      "season_number": 0,
+      "still_path": null
+    }
+  ],
+  "name": "Specials",
+  "overview": "",
+  "id": 44770,
+  "poster_path": null,
+  "season_number": 0
+}

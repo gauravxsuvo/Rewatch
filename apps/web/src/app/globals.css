@@ -1,0 +1,130 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * Design tokens. Components use the semantic Tailwind colours below
+ * (bg-bg, text-fg, text-muted, border-line, bg-accent …), never raw hex, so both
+ * themes stay consistent.
+ */
+:root {
+  color-scheme: light;
+  --bg: #f8f7f4;
+  --surface: #ffffff;
+  --surface-2: #f0eee9;
+  --line: #e2dfd8;
+  --line-strong: #cfcbc2;
+  --fg: #17161a;
+  --muted: #5c5a62;
+  --subtle: #8a8790;
+  --accent: #e0492a;
+  --accent-hover: #c93d20;
+  --accent-fg: #ffffff;
+  --star: #d4900f;
+  --danger: #c22f2f;
+  --danger-fg: #ffffff;
+  --success: #2f7d4f;
+  --focus: #e0492a;
+
+  /*
+   * Artwork placeholders: deep, muted tones that read as "cover art" in both
+   * themes (they are artwork, not chrome, so they do not change with the theme).
+   */
+  --art-1: #2b3a4a;
+  --art-2: #4a2f2a;
+  --art-3: #2f4a3a;
+  --art-4: #4a4128;
+  --art-5: #3b2c4a;
+  --art-6: #213f45;
+  --art-7: #4d3523;
+  --art-8: #2a2a33;
+  --art-fg: #f3efe6;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0c0c0e;
+  --surface: #141417;
+  --surface-2: #1b1b1f;
+  --line: #26262c;
+  --line-strong: #34343c;
+  --fg: #f3f1ec;
+  --muted: #a6a3ab;
+  --subtle: #6f6c76;
+  --accent: #ff6a3d;
+  --accent-hover: #ff8257;
+  --accent-fg: #160a05;
+  --star: #f5b73b;
+  --danger: #ff6b6b;
+  --danger-fg: #1c0707;
+  --success: #5fca8a;
+  --focus: #ff6a3d;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-fg: var(--accent-fg);
+  --color-star: var(--star);
+  --color-danger: var(--danger);
+  --color-danger-fg: var(--danger-fg);
+  --color-success: var(--success);
+  --color-art-1: var(--art-1);
+  --color-art-2: var(--art-2);
+  --color-art-3: var(--art-3);
+  --color-art-4: var(--art-4);
+  --color-art-5: var(--art-5);
+  --color-art-6: var(--art-6);
+  --color-art-7: var(--art-7);
+  --color-art-8: var(--art-8);
+  --color-art-fg: var(--art-fg);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-newsreader), ui-serif, Georgia, serif;
+
+  --text-display: clamp(2.75rem, 1.6rem + 4.6vw, 5.25rem);
+  --text-display--line-height: 1.02;
+  --text-display--letter-spacing: -0.025em;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--accent) 35%, transparent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

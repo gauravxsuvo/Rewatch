@@ -1,0 +1,22 @@
+name: rewatch
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: rewatch
+      POSTGRES_PASSWORD: rewatch
+      POSTGRES_DB: rewatch
+    ports:
+      - '5432:5432'
+    volumes:
+      # PG18 images keep data under /var/lib/postgresql/<major>/docker
+      - rewatch-pg:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U rewatch -d rewatch']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  rewatch-pg:

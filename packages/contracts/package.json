@@ -1,0 +1,16 @@
+{
+  "name": "@rewatch/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "API contracts (Zod schemas and inferred types) shared by the Rewatch API and clients.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "^4.1.12"
+  }
+}

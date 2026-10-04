@@ -1,0 +1,50 @@
+{
+  "data": {
+    "Media": {
+      "id": 199,
+      "idMal": 199,
+      "format": "MOVIE",
+      "status": "FINISHED",
+      "episodes": 1,
+      "duration": 125,
+      "startDate": { "year": 2001, "month": 7, "day": 20 },
+      "endDate": { "year": 2001, "month": 7, "day": 20 },
+      "title": {
+        "romaji": "Sen to Chihiro no Kamikakushi",
+        "english": "Spirited Away",
+        "native": "千と千尋の神隠し"
+      },
+      "description": "Stubborn, spoiled, and naïve, 10-year-old Chihiro Ogino is less than pleased when she and her parents discover an abandoned amusement park.",
+      "genres": ["Adventure", "Drama", "Fantasy", "Supernatural"],
+      "isAdult": false,
+      "countryOfOrigin": "JP",
+      "coverImage": {
+        "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx199.jpg",
+        "large": null
+      },
+      "bannerImage": null,
+      "studios": { "nodes": [{ "id": 21, "name": "Studio Ghibli" }] },
+      "staff": {
+        "edges": [
+          {
+            "role": "Director",
+            "node": {
+              "id": 101570,
+              "name": { "full": "Hayao Miyazaki", "native": "宮崎駿" },
+              "image": { "large": null }
+            }
+          },
+          {
+            "role": "Original Creator",
+            "node": {
+              "id": 101570,
+              "name": { "full": "Hayao Miyazaki", "native": "宮崎駿" },
+              "image": { "large": null }
+            }
+          }
+        ]
+      },
+      "relations": { "edges": [] }
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "adult": false,
+  "backdrop_path": "/xJHokMbljvjADYdit5fK5VQsXEG.jpg",
+  "belongs_to_collection": null,
+  "budget": 165000000,
+  "genres": [
+    { "id": 12, "name": "Adventure" },
+    { "id": 18, "name": "Drama" },
+    { "id": 878, "name": "Science Fiction" }
+  ],
+  "homepage": "http://www.interstellarmovie.net/",
+  "id": 157336,
+  "imdb_id": "tt0816692",
+  "origin_country": ["US"],
+  "original_language": "en",
+  "original_title": "Interstellar",
+  "overview": "The adventures of a group of explorers who make use of a newly discovered wormhole to surpass the limitations on human space travel and conquer the vast distances involved in an interstellar voyage.",
+  "popularity": 140.2,
+  "poster_path": "/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg",
+  "production_countries": [
+    { "iso_3166_1": "GB", "name": "United Kingdom" },
+    { "iso_3166_1": "US", "name": "United States of America" }
+  ],
+  "release_date": "2014-11-05",
+  "runtime": 169,
+  "status": "Released",
+  "tagline": "Mankind was born on Earth. It was never meant to die here.",
+  "title": "Interstellar",
+  "video": false,
+  "credits": {
+    "cast": [
+      {
+        "id": 10297,
+        "name": "Matthew McConaughey",
+        "character": "Cooper",
+        "order": 0,
+        "profile_path": "/sY2mwpafcwqyYS1sOySu1MENDse.jpg",
+        "known_for_department": "Acting"
+      },
+      {
+        "id": 1813,
+        "name": "Anne Hathaway",
+        "character": "Brand",
+        "order": 1,
+        "profile_path": "/s6tflSD20MGz04ZR2R1lZvhmC4Y.jpg",
+        "known_for_department": "Acting"
+      },
+      {
+        "id": 83002,
+        "name": "Jessica Chastain",
+        "character": "Murph",
+        "order": 2,
+        "profile_path": null,
+        "known_for_department": "Acting"
+      }
+    ],
+    "crew": [
+      { "id": 525, "name": "Christopher Nolan", "job": "Director", "department": "Directing" },
+      { "id": 525, "name": "Christopher Nolan", "job": "Writer", "department": "Writing" },
+      { "id": 527, "name": "Jonathan Nolan", "job": "Writer", "department": "Writing" },
+      { "id": 947, "name": "Hans Zimmer", "job": "Original Music Composer", "department": "Sound" },
+      {
+        "id": 74401,
+        "name": "Hoyte van Hoytema",
+        "job": "Director of Photography",
+        "department": "Camera"
+      },
+      { "id": 9999, "name": "Somebody Else", "job": "Key Grip", "department": "Crew" }
+    ]
+  },
+  "external_ids": { "imdb_id": "tt0816692", "wikidata_id": "Q13417189" }
+}

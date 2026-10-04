@@ -1,0 +1,73 @@
+{
+  "id": "11111111-2222-4333-8444-555555555501",
+  "title": "OK Computer",
+  "status": "Official",
+  "date": "1997-05-21",
+  "media": [
+    {
+      "position": 1,
+      "format": "CD",
+      "track-count": 3,
+      "tracks": [
+        {
+          "id": "aaaaaaaa-0000-4000-8000-000000000001",
+          "position": 1,
+          "number": "1",
+          "title": "Airbag",
+          "length": 284000,
+          "recording": {
+            "id": "bbbbbbbb-0000-4000-8000-000000000001",
+            "title": "Airbag",
+            "length": 284000
+          }
+        },
+        {
+          "id": "aaaaaaaa-0000-4000-8000-000000000002",
+          "position": 2,
+          "number": "2",
+          "title": "Paranoid Android",
+          "length": 383000,
+          "recording": {
+            "id": "bbbbbbbb-0000-4000-8000-000000000002",
+            "title": "Paranoid Android",
+            "length": 383000
+          }
+        },
+        {
+          "id": "aaaaaaaa-0000-4000-8000-000000000003",
+          "position": 3,
+          "number": "3",
+          "title": "Subterranean Homesick Alien",
+          "length": 267000,
+          "artist-credit": [
+            {
+              "name": "Radiohead",
+              "joinphrase": " feat. ",
+              "artist": {
+                "id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+                "name": "Radiohead",
+                "sort-name": "Radiohead",
+                "type": "Group"
+              }
+            },
+            {
+              "name": "Guest Singer",
+              "joinphrase": "",
+              "artist": {
+                "id": "cccccccc-0000-4000-8000-000000000001",
+                "name": "Guest Singer",
+                "sort-name": "Singer, Guest",
+                "type": "Person"
+              }
+            }
+          ],
+          "recording": {
+            "id": "bbbbbbbb-0000-4000-8000-000000000003",
+            "title": "Subterranean Homesick Alien",
+            "length": 267000
+          }
+        }
+      ]
+    }
+  ]
+}
