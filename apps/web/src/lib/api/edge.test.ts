@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addressHeaders, apiBaseUrl, visitorAddress } from './edge';
+import { ApiAddressError, addressHeaders, apiBaseUrl, visitorAddress } from './edge';
 
 const headers = (init: Record<string, string>) => new Headers(init);
 
@@ -64,5 +64,28 @@ describe('apiBaseUrl', () => {
     expect(apiBaseUrl({ API_INTERNAL_URL: 'https://api.rewatch.cc/' })).toBe(
       'https://api.rewatch.cc',
     );
+  });
+});
+
+describe('apiBaseUrl when the setting is not an address', () => {
+  it('refuses it, with a message that does not repeat the value', () => {
+    for (const bad of ['PvkNrzfBnCPsS5e', 'api.rewatch.cc', 'ftp://api.rewatch.cc', '', '   ']) {
+      expect(() => apiBaseUrl({ API_INTERNAL_URL: bad }), JSON.stringify(bad)).toThrow(
+        ApiAddressError,
+      );
+    }
+    try {
+      apiBaseUrl({ API_INTERNAL_URL: 'PvkNrzfBnCPsS5e' });
+    } catch (error) {
+      expect((error as Error).message).not.toContain('PvkNrzfBnCPsS5e');
+      expect((error as Error).message).toContain('https://api.rewatch.cc');
+    }
+  });
+
+  it('accepts http and https addresses, with or without a trailing slash', () => {
+    expect(apiBaseUrl({ API_INTERNAL_URL: 'https://api.rewatch.cc/' })).toBe(
+      'https://api.rewatch.cc',
+    );
+    expect(apiBaseUrl({ API_INTERNAL_URL: ' http://api:4000 ' })).toBe('http://api:4000');
   });
 });

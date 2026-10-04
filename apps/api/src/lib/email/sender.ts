@@ -11,6 +11,8 @@ export interface EmailMessage {
 
 export interface EmailSender {
   send(message: EmailMessage): Promise<void>;
+  /** Checks the connection and login without sending anything (SMTP only). */
+  verify?(): Promise<void>;
 }
 
 /** Development driver: writes emails to the log instead of sending them. */
@@ -42,6 +44,10 @@ export class SmtpEmailSender implements EmailSender {
     private readonly from: string,
   ) {
     this.transport = createTransport(smtpUrl);
+  }
+
+  async verify(): Promise<void> {
+    await this.transport.verify();
   }
 
   async send(message: EmailMessage): Promise<void> {

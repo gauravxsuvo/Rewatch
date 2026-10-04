@@ -147,14 +147,23 @@ export class PgBossJobQueue implements JobQueue {
 export async function startWorkers(
   boss: PgBoss,
   handlers: JobHandlers,
-  log: Pick<FastifyBaseLogger, 'debug'>,
+  log: Pick<FastifyBaseLogger, 'debug' | 'error'>,
 ): Promise<void> {
   for (const name of Object.values(JobName)) {
     const handler = handlers[name] as (data: unknown) => Promise<void>;
     await boss.work(name, async (jobs) => {
       for (const job of jobs) {
         log.debug({ job: { id: job.id, name } }, 'job started');
-        await handler(job.data);
+        try {
+          await handler(job.data);
+        } catch (error) {
+          // The queue retries with backoff and keeps the reason in its own table, where nobody looks.
+          log.error(
+            { err: error, job: { id: job.id, name } },
+            `job ${name} failed (it will be retried)`,
+          );
+          throw error;
+        }
       }
     });
   }

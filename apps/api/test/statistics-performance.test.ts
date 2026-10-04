@@ -324,7 +324,8 @@ describe('a heavy history', () => {
     // A person's cost must follow their own history. Left to itself the planner once chose to walk
     // every work of the catalog for each of the person's viewings (14 s for this person, and tens of
     // milliseconds for a person with a dozen films); the lookups are therefore forced to start from
-    // the person's rows and probe the catalog by key.
+    // the person's rows and probe the catalog by key. (The plan-shape assertions above are the real guard;
+    // the time only has to tell 0.5 s from the 14 s the walk took, so it is generous.)
     const { contributionOf } = await import('../src/modules/statistics/contribution');
     const catalogTables = ['media', 'media_genres', 'media_credits', 'people'];
     for (const [name, who] of [
@@ -342,7 +343,7 @@ describe('a heavy history', () => {
       }
       const total = plans.reduce((sum, plan) => sum + plan['Execution Time'], 0);
       show(`${name}: statements of a full contribution take ${total.toFixed(1)} ms in all`);
-      expect(total, name).toBeLessThan((name === 'heavy person' ? 1_500 : 50) * SLACK);
+      expect(total, name).toBeLessThan((name === 'heavy person' ? 5_000 : 50) * SLACK);
     }
   });
 

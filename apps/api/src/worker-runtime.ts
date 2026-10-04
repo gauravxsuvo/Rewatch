@@ -36,11 +36,12 @@ export async function startWorker(
   const boss = createBoss(config.database.url, 'worker');
   boss.on('error', (error) => log.error({ err: error }, 'job queue error'));
 
+  const email = createEmailSender(config.email, log);
   const services = createServices({
     db: database.db,
     config,
     jobs: new PgBossJobQueue(boss),
-    email: createEmailSender(config.email, log),
+    email,
     log,
   });
 
@@ -48,6 +49,16 @@ export async function startWorker(
   try {
     await boss.start();
     await startWorkers(boss, createJobHandlers(services), log);
+    // A wrong password, host or blocked port otherwise shows only as emails that never arrive.
+    void email
+      .verify?.()
+      .then(() => log.info('email: SMTP login ok'))
+      .catch((error) =>
+        log.error(
+          { err: error },
+          `email: cannot log in to the SMTP server, so no email will be delivered (${error instanceof Error ? error.message : error})`,
+        ),
+      );
     if (config.catalogBootstrap) {
       // Slow (a minute or two of provider calls), so it runs beside the jobs, not before them.
       starter = loadStarterCatalog(config, database, services, log);

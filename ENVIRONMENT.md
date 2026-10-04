@@ -42,6 +42,8 @@ The worker (`src/worker.ts`) reads the same variables as the API.
 
 **Production values** (domain **rewatch.cc**, bought 2026-10-04): `PUBLIC_WEB_URL=https://rewatch.cc`, `WEB_ORIGINS=https://rewatch.cc`, `EMAIL_FROM="Rewatch <no-reply@rewatch.cc>"`, `NEXT_PUBLIC_SITE_URL=https://rewatch.cc`, `MUSICBRAINZ_USER_AGENT="Rewatch/<version> (https://rewatch.cc)"`. Nothing else depends on the domain.
 
+**Quotes.** A `.env` file may quote a value (`EMAIL_FROM="Rewatch <no-reply@rewatch.cc>"`); a hosting platform's environment screen does not, and keeps the quotes as part of the value. `EMAIL_FROM` and `SMTP_URL` forgive surrounding quotes; everything else must be written bare there.
+
 **Email.** The sender mailbox is `no-reply@rewatch.cc` on Zoho Workspace, which signs in with an **app password** (Zoho → Security → App passwords), not the account password. Zoho serves each account from one data centre, so the host must match it: this account is on the India centre, `smtp.zoho.in:465` (other centres: `smtp.zoho.com`, `.eu`, `.com.au`). In `.env`:
 
 ```

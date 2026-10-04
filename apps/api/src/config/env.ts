@@ -28,6 +28,9 @@ const trustProxy = z
     return z.NEVER;
   });
 
+/** A value pasted from a `.env` file keeps its quotes where the hosting platform's env format has none. */
+const unquoted = (value: string) => value.trim().replace(/^(["'])(.*)\1$/, '$2');
+
 const baseEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().default('0.0.0.0'),
@@ -53,8 +56,23 @@ const baseEnvSchema = z.object({
   PUBLIC_WEB_URL: z.url().default('http://localhost:3000'),
   EMAIL_DRIVER: z.enum(['console', 'smtp']).default('console'),
   /** e.g. `smtps://user:pass@smtp.example.com:465` (required when EMAIL_DRIVER=smtp). */
-  SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
-  EMAIL_FROM: z.string().min(3).default('Rewatch <no-reply@rewatch.local>'),
+  SMTP_URL: z.preprocess(
+    (value) => (typeof value === 'string' ? unquoted(value) : value),
+    z.url({ protocol: /^smtps?$/ }).optional(),
+  ),
+  /** `Name <address>` or just an address; most SMTP servers insist it is the mailbox that signs in. */
+  EMAIL_FROM: z
+    .string()
+    .transform(unquoted)
+    .pipe(
+      z
+        .string()
+        .regex(
+          /^(?:[^<>@]*<[^<>\s@]+@[^<>\s@]+>|[^<>\s@]+@[^<>\s@]+)$/,
+          'Expected `Name <address@example.com>` or an address',
+        ),
+    )
+    .default('Rewatch <no-reply@rewatch.local>'),
   /** Keep 'false' only for local HTTP development; forced on in production. */
   SESSION_COOKIE_SECURE: booleanString.optional(),
   /** Where uploads live. Unset: `s3` when `S3_BUCKET` is set, else local disk. */

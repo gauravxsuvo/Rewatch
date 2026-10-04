@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { ADDRESS_HEADERS, addressHeaders, apiBaseUrl } from '@/lib/api/edge';
+import { ADDRESS_HEADERS, ApiAddressError, addressHeaders, apiBaseUrl } from '@/lib/api/edge';
 
 /**
  * Browser → same-origin `/api/v1/*` → the API, so the session cookie stays first-party.
@@ -16,9 +16,23 @@ export function proxy(request: NextRequest) {
     headers.set(name, value);
   }
   const path = request.nextUrl.pathname.replace(/^\/api/, '');
-  return NextResponse.rewrite(new URL(`${path}${request.nextUrl.search}`, apiBaseUrl()), {
-    request: { headers },
-  });
+  let target: URL;
+  try {
+    target = new URL(`${path}${request.nextUrl.search}`, apiBaseUrl());
+  } catch (error) {
+    if (!(error instanceof ApiAddressError)) throw error;
+    console.error(error.message);
+    return NextResponse.json(
+      {
+        error: {
+          code: 'misconfigured',
+          message: 'The site cannot reach its API (bad API address).',
+        },
+      },
+      { status: 503 },
+    );
+  }
+  return NextResponse.rewrite(target, { request: { headers } });
 }
 
 export const config = { matcher: '/api/v1/:path*' };

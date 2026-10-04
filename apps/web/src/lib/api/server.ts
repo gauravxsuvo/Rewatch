@@ -14,9 +14,11 @@ export async function apiServer<T>(path: string, init: RequestInit = {}): Promis
   const cookieHeader = (await cookies()).toString();
   const incoming = await headers();
   const requestId = incoming.get('x-request-id');
+  // Outside the try: a bad address is a setting to fix, not an API that is down.
+  const base = apiBaseUrl();
   let response: Response;
   try {
-    response = await fetch(`${apiBaseUrl()}/v1${path}`, {
+    response = await fetch(`${base}/v1${path}`, {
       cache: 'no-store',
       ...init,
       headers: {
