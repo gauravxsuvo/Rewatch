@@ -6,6 +6,12 @@ All notable changes to Rewatch are written down here, newest first. The format f
 the last one, and a change that breaks something the first. How a release is cut is in
 [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
+## [1.0.1] - 2026-10-04
+
+### Fixed
+
+- **api:** run on PostgreSQL 16, the version the hosting platform offers (#8) ([9de4e87](https://github.com/gauravxsuvo/Rewatch/commit/9de4e87393bc6ad9adfc1a26cb61a80d69744430))
+
 ## [1.0.0] - 2026-10-04
 
 The first public release of Rewatch: a place to keep your taste in films, series, anime and
@@ -48,4 +54,5 @@ music, and to find the people who share it.
 - Rate limits are kept in memory, so the API runs as one instance for now.
 - Sign-in is by email and password only; there is no data export yet (write to support).
 
+[1.0.1]: https://github.com/gauravxsuvo/Rewatch/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/gauravxsuvo/Rewatch/releases/tag/v1.0.0
