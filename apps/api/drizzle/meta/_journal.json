@@ -85,6 +85,13 @@
       "when": 1791103118625,
       "tag": "0011_statistics",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1791110583091,
+      "tag": "0012_terms_acceptance",
+      "breakpoints": true
     }
   ]
 }

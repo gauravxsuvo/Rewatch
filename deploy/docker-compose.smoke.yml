@@ -1,0 +1,116 @@
+# The production images, run the way the platform runs them, on your own machine:
+#
+#   docker compose -f deploy/docker-compose.smoke.yml up --build -d
+#   open http://localhost:3300          (the site)
+#   open http://localhost:8325          (the mailbox: verification emails land here)
+#   docker compose -f deploy/docker-compose.smoke.yml down -v
+#
+# Same Dockerfiles, same NODE_ENV=production checks, an S3 bucket for uploads, real SMTP
+# (a local sink), and the web server reaching the API over its own address — nothing is
+# shared with the development stack in docker-compose.yml. Secrets here are throwaways.
+
+name: rewatch-smoke
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: rewatch
+      POSTGRES_PASSWORD: smoke
+      POSTGRES_DB: rewatch
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U rewatch -d rewatch']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  storage:
+    image: quay.io/minio/minio:latest
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: smoke-key
+      MINIO_ROOT_PASSWORD: smoke-secret-0123456789
+
+  # Makes the bucket (on the platform, linking the storage add-on does this).
+  storage-setup:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      storage:
+        condition: service_started
+    entrypoint:
+      - node
+      - -e
+      - |
+        const { S3Client, CreateBucketCommand } = require("@aws-sdk/client-s3");
+        const client = new S3Client({
+          endpoint: "http://storage:9000", region: "auto", forcePathStyle: true,
+          credentials: { accessKeyId: "smoke-key", secretAccessKey: "smoke-secret-0123456789" },
+        });
+        (async () => {
+          for (let i = 0; i < 30; i++) {
+            try { await client.send(new CreateBucketCommand({ Bucket: "rewatch" })); return; }
+            catch (e) { if (e.name === "BucketAlreadyOwnedByYou") return; await new Promise(r => setTimeout(r, 1000)); }
+          }
+          process.exit(1);
+        })();
+
+  mail:
+    image: axllent/mailpit:latest
+    ports:
+      - '8325:8025'
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      storage-setup:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: '4000'
+      DATABASE_URL: postgres://rewatch:smoke@postgres:5432/rewatch
+      DATABASE_POOL_MAX: '5'
+      WEB_ORIGINS: http://localhost:3300
+      PUBLIC_WEB_URL: http://localhost:3300
+      # The browser's address comes from the web server, vouched for by the shared secret.
+      PROXY_SECRET: smoke-proxy-secret-smoke-proxy-secret-0123
+      CLIENT_IP_HEADER: cf-connecting-ip
+      EMAIL_DRIVER: smtp
+      SMTP_URL: smtp://mail:1025
+      EMAIL_FROM: Rewatch <no-reply@rewatch.test>
+      S3_ENDPOINT: http://localhost:9000
+      S3_INTERNAL_ENDPOINT: http://storage:9000
+      S3_REGION: auto
+      S3_BUCKET: rewatch
+      S3_ACCESS_KEY_ID: smoke-key
+      S3_SECRET_ACCESS_KEY: smoke-secret-0123456789
+      S3_FORCE_PATH_STYLE: 'true'
+      ADMIN_EMAILS: owner@rewatch.test
+      CATALOG_PROVIDERS: ${CATALOG_PROVIDERS:-fixture}
+      CATALOG_BOOTSTRAP: ${CATALOG_BOOTSTRAP:-false}
+      # A placeholder passes validation; it is only used when CATALOG_PROVIDERS includes tmdb.
+      TMDB_API_KEY: ${TMDB_API_KEY:-0000000000000000000000000000000}
+      MUSICBRAINZ_USER_AGENT: Rewatch/smoke (https://rewatch.cc)
+      LOG_LEVEL: info
+    ports:
+      - '4300:4000'
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_SITE_URL: http://localhost:3300
+    depends_on:
+      - api
+    environment:
+      API_INTERNAL_URL: http://api:4000
+      PROXY_SECRET: smoke-proxy-secret-smoke-proxy-secret-0123
+      CLIENT_IP_HEADER: cf-connecting-ip
+    ports:
+      - '3300:3000'

@@ -135,6 +135,17 @@ function ReportForm({
       </div>
 
       {error ? <Notice tone="danger">{error}</Notice> : null}
+      <p className="text-sm text-subtle">
+        Moderators judge reports against the{' '}
+        <Link
+          href="/guidelines"
+          target="_blank"
+          className="text-muted underline underline-offset-4 hover:text-fg"
+        >
+          Community Guidelines
+        </Link>
+        .
+      </p>
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>
           Cancel

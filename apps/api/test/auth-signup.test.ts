@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from '@rewatch/contracts';
 import { describe, expect, it } from 'vitest';
 import { TEST_ORIGIN, useTestApp } from './support/app';
 import { bearer, browser, latestMail, nextIp, signup, uniqueUser } from './support/auth';
@@ -10,7 +11,7 @@ const post = (payload: Record<string, unknown>) =>
     url: '/v1/auth/signup',
     remoteAddress: nextIp(),
     headers: { origin: TEST_ORIGIN },
-    payload,
+    payload: { acceptTerms: true, ...payload },
   });
 
 const fieldErrors = (res: { json: () => { error: { details?: { fields?: unknown[] } } } }) =>
@@ -57,6 +58,34 @@ describe('POST /v1/auth/signup', () => {
     const token = user.cookie.split('=')[1]!;
     expect(Buffer.from(rows[0].token_hash).toString('base64url')).not.toBe(token);
     expect(rows[0].token_hash).toHaveLength(32);
+  });
+
+  it('records when the Terms were accepted, and which version', async () => {
+    const user = await signup(ctx().app);
+    const { rows } = await ctx().database.pool.query(
+      `SELECT terms_accepted_at, terms_version, now() - terms_accepted_at AS age FROM users WHERE id = $1`,
+      [user.id],
+    );
+    expect(rows[0].terms_version).toBe(TERMS_VERSION);
+    expect(rows[0].terms_accepted_at).toBeInstanceOf(Date);
+    expect(rows[0].age.seconds ?? 0).toBeLessThan(60);
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['false', false],
+    ['the string "true"', 'true'],
+  ])('refuses to create an account unless the Terms are accepted (%s)', async (_label, value) => {
+    const input = uniqueUser();
+    const res = await post({ ...input, acceptTerms: value });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.code).toBe('validation_failed');
+    expect(fieldErrors(res)).toEqual([{ path: 'body.acceptTerms', message: expect.any(String) }]);
+    // Nothing was created.
+    const { rows } = await ctx().database.pool.query(`SELECT 1 FROM users WHERE username = $1`, [
+      input.username,
+    ]);
+    expect(rows).toHaveLength(0);
   });
 
   it('normalises usernames to lowercase and treats case variants as duplicates', async () => {

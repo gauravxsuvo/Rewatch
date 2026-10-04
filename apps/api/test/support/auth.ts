@@ -61,7 +61,7 @@ export async function signup(
     url: '/v1/auth/signup',
     remoteAddress: ip,
     headers: { origin: TEST_ORIGIN },
-    payload: input,
+    payload: { ...input, acceptTerms: true },
   });
   expect(res.statusCode, res.body).toBe(201);
   const body = res.json<AuthResponse>();

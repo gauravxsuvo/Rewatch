@@ -1,5 +1,6 @@
 {
   "name": "rewatch",
+  "version": "0.1.0",
   "private": true,
   "description": "A social network built around taste in entertainment and culture.",
   "workspaces": [
@@ -18,6 +19,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "npm run test --workspaces --if-present",
+    "test:scripts": "node --test \"scripts/*.test.mjs\"",
+    "release": "node scripts/release.mjs",
     "db:up": "docker compose up -d --wait postgres",
     "db:down": "docker compose down",
     "db:generate": "npm run db:generate -w @rewatch/api",

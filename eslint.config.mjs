@@ -38,6 +38,12 @@ export default tseslint.config(
     settings: { next: { rootDir: 'apps/web/' } },
   },
   {
+    // Plain Node scripts (release tooling).
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: { process: 'readonly', console: 'readonly' } },
+    rules: { 'no-console': 'off' },
+  },
+  {
     files: [
       '**/*.test.ts',
       'apps/api/test/**',

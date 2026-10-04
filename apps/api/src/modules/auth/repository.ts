@@ -61,8 +61,14 @@ export const authRepository = {
     return row?.hash;
   },
 
-  async insertUser(db: DbExecutor, values: { username: string; email: string }): Promise<UserRow> {
-    const [row] = await db.insert(users).values(values).returning();
+  async insertUser(
+    db: DbExecutor,
+    values: { username: string; email: string; termsVersion: string },
+  ): Promise<UserRow> {
+    const [row] = await db
+      .insert(users)
+      .values({ ...values, termsAcceptedAt: sql`now()` })
+      .returning();
     return row!;
   },
 

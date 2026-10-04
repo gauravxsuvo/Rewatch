@@ -21,7 +21,7 @@
     "email:test": "tsx src/lib/email/preview-cli.ts send"
   },
   "dependencies": {
-    "@rewatch/contracts": "*",
+    "@aws-sdk/client-s3": "^3.1146.0",
     "@fastify/cookie": "^11.1.2",
     "@fastify/cors": "^11.3.0",
     "@fastify/helmet": "^13.1.1",
@@ -29,6 +29,7 @@
     "@fastify/swagger": "^9.9.1",
     "@fastify/swagger-ui": "^6.1.1",
     "@node-rs/argon2": "^2.2.1",
+    "@rewatch/contracts": "*",
     "drizzle-orm": "^0.45.3",
     "fastify": "^5.12.5",
     "fastify-plugin": "^6.0.0",

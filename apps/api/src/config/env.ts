@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { CATALOG_PROVIDERS } from '@rewatch/contracts';
 import { z } from 'zod';
+import pkg from '../../package.json';
 
 const booleanString = z
   .enum(['true', 'false', '1', '0'])
@@ -46,7 +47,8 @@ const baseEnvSchema = z.object({
     .pipe(z.array(z.url()).min(1)),
   TRUST_PROXY: trustProxy.default(false),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(300),
-  APP_VERSION: z.string().default('0.1.0'),
+  /** Reported by `/v1/health`; defaults to the version this build was cut as. */
+  APP_VERSION: z.string().default(pkg.version),
   /** Public URL of the web app; used to build links in emails. */
   PUBLIC_WEB_URL: z.url().default('http://localhost:3000'),
   EMAIL_DRIVER: z.enum(['console', 'smtp']).default('console'),
@@ -55,8 +57,48 @@ const baseEnvSchema = z.object({
   EMAIL_FROM: z.string().min(3).default('Rewatch <no-reply@rewatch.local>'),
   /** Keep 'false' only for local HTTP development; forced on in production. */
   SESSION_COOKIE_SECURE: booleanString.optional(),
+  /** Where uploads live. Unset: `s3` when `S3_BUCKET` is set, else local disk. */
+  STORAGE_DRIVER: z.enum(['local', 's3']).optional(),
   /** Directory for uploaded files (local-disk storage driver). */
   STORAGE_DIR: z.string().trim().min(1).default('.data/uploads'),
+  /** S3-compatible object storage (the names Portways' storage add-on injects). */
+  S3_ENDPOINT: z.url().optional(),
+  /** In-cluster address, used in preference to `S3_ENDPOINT` (faster, no size cap). */
+  S3_INTERNAL_ENDPOINT: z.url().optional(),
+  S3_REGION: z.string().trim().min(1).default('auto'),
+  S3_BUCKET: z.string().trim().min(1).optional(),
+  S3_ACCESS_KEY_ID: z.string().trim().min(1).optional(),
+  S3_SECRET_ACCESS_KEY: z.string().trim().min(1).optional(),
+  S3_FORCE_PATH_STYLE: booleanString.optional(),
+  /** Key prefix inside the bucket (a preview deployment's scope, e.g. `preview/pr-42/`). */
+  S3_PREFIX: z.string().trim().optional(),
+  /**
+   * Shared with the web server: a request carrying it is believed about the browser's
+   * address (see `lib/client-ip.ts`). At least 32 random characters.
+   */
+  PROXY_SECRET: z.string().min(32).max(256).optional(),
+  /** Header an edge in front of the API fills with the real client address (`cf-connecting-ip`). */
+  CLIENT_IP_HEADER: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z][a-z0-9-]*$/, 'Expected a header name')
+    .optional(),
+  /** Run the background worker inside the API process (one container does both). */
+  RUN_WORKER: booleanString.optional(),
+  /** Verified accounts with these addresses are made admins (never demoted). */
+  ADMIN_EMAILS: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.email())),
+  /** Enqueue a starter set of well-known works while the catalog is nearly empty. */
+  CATALOG_BOOTSTRAP: booleanString.optional(),
   /** Enabled metadata providers, comma separated (`fixture` works offline). */
   CATALOG_PROVIDERS: z
     .string()
@@ -100,6 +142,33 @@ const envSchema = baseEnvSchema.superRefine((env, ctx) => {
       message: 'Required when CATALOG_PROVIDERS includes musicbrainz',
     });
   }
+  const storage = storageDriver(env);
+  if (storage === 's3') {
+    for (const [name, value] of [
+      ['S3_BUCKET', env.S3_BUCKET],
+      ['S3_ACCESS_KEY_ID', env.S3_ACCESS_KEY_ID],
+      ['S3_SECRET_ACCESS_KEY', env.S3_SECRET_ACCESS_KEY],
+    ] as const) {
+      if (!value) {
+        ctx.addIssue({ code: 'custom', path: [name], message: 'Required for S3 storage' });
+      }
+    }
+    if (!env.S3_ENDPOINT && !env.S3_INTERNAL_ENDPOINT) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['S3_ENDPOINT'],
+        message: 'Required for S3 storage (or S3_INTERNAL_ENDPOINT)',
+      });
+    }
+  }
+  if (env.NODE_ENV === 'production' && storage === 'local' && env.STORAGE_DRIVER !== 'local') {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['S3_BUCKET'],
+      message:
+        "Uploads must survive a redeploy: link the S3 storage add-on (the S3_* variables), or set STORAGE_DRIVER=local to keep them on this container's disk",
+    });
+  }
   if (env.NODE_ENV === 'production' && env.EMAIL_DRIVER !== 'smtp') {
     ctx.addIssue({
       code: 'custom',
@@ -110,6 +179,10 @@ const envSchema = baseEnvSchema.superRefine((env, ctx) => {
 });
 
 export type Env = z.infer<typeof envSchema>;
+
+function storageDriver(env: Env): 'local' | 's3' {
+  return env.STORAGE_DRIVER ?? (env.S3_BUCKET ? 's3' : 'local');
+}
 
 export interface AppConfig {
   env: Env['NODE_ENV'];
@@ -126,8 +199,28 @@ export interface AppConfig {
   email: { driver: 'console' | 'smtp'; smtpUrl?: string; from: string };
   session: SessionConfig;
   catalog: CatalogConfig;
-  storage: { driver: 'local'; dir: string };
+  storage: StorageConfig;
+  /** How the real client address is found behind the web server and the edge (`lib/client-ip.ts`). */
+  clientIp: { proxySecret?: string; header?: string };
+  /** Run the worker inside this process. */
+  runWorker: boolean;
+  adminEmails: string[];
+  catalogBootstrap: boolean;
 }
+
+export type StorageConfig =
+  | { driver: 'local'; dir: string }
+  | {
+      driver: 's3';
+      endpoint: string;
+      region: string;
+      bucket: string;
+      accessKeyId: string;
+      secretAccessKey: string;
+      forcePathStyle: boolean;
+      /** Empty, or ends with `/`. */
+      prefix: string;
+    };
 
 export interface CatalogConfig {
   providers: Array<(typeof CATALOG_PROVIDERS)[number]>;
@@ -176,12 +269,33 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     publicWebUrl: env.PUBLIC_WEB_URL.replace(/\/+$/, ''),
     email: { driver: env.EMAIL_DRIVER, smtpUrl: env.SMTP_URL, from: env.EMAIL_FROM },
     session: sessionConfig(env),
-    storage: { driver: 'local', dir: env.STORAGE_DIR },
+    storage: storageConfig(env),
+    clientIp: { proxySecret: env.PROXY_SECRET, header: env.CLIENT_IP_HEADER },
+    runWorker: env.RUN_WORKER ?? false,
+    adminEmails: [...new Set(env.ADMIN_EMAILS)],
+    catalogBootstrap: env.CATALOG_BOOTSTRAP ?? false,
     catalog: {
       providers: [...new Set(env.CATALOG_PROVIDERS)],
       tmdbApiKey: env.TMDB_API_KEY,
       musicBrainzUserAgent: env.MUSICBRAINZ_USER_AGENT,
     },
+  };
+}
+
+function storageConfig(env: Env): StorageConfig {
+  if (storageDriver(env) === 'local') return { driver: 'local', dir: env.STORAGE_DIR };
+  // The in-cluster address has no size cap and skips the edge; validation guarantees one exists.
+  const endpoint = (env.S3_INTERNAL_ENDPOINT ?? env.S3_ENDPOINT)!;
+  const prefix = (env.S3_PREFIX ?? '').replace(/^\/+/, '');
+  return {
+    driver: 's3',
+    endpoint,
+    region: env.S3_REGION,
+    bucket: env.S3_BUCKET!,
+    accessKeyId: env.S3_ACCESS_KEY_ID!,
+    secretAccessKey: env.S3_SECRET_ACCESS_KEY!,
+    forcePathStyle: env.S3_FORCE_PATH_STYLE ?? true,
+    prefix: prefix && !prefix.endsWith('/') ? `${prefix}/` : prefix,
   };
 }
 

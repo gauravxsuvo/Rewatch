@@ -7,6 +7,7 @@ Films, series, anime and music — track what you watch and listen to, rate and 
 
 Progress and roadmap: **[plan.md](plan.md)** (single source of truth).
 Design: [ARCHITECTURE.md](ARCHITECTURE.md) · [DATABASE.md](DATABASE.md) · [API.md](API.md) · [ENVIRONMENT.md](ENVIRONMENT.md)
+Running and releasing: [DEPLOY.md](DEPLOY.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md)
 
 ---
 
@@ -55,6 +56,20 @@ npm run dev                       # API on :4000, worker, web on :3000
 | `npm run db:import-popular`                                                 | import ~50 well-known works with real artwork from the enabled providers (needs `TMDB_API_KEY`, see ENVIRONMENT.md)                |
 | `npm run admin:role -w @rewatch/api -- <username> <user\|moderator\|admin>` | make someone a moderator or an admin (the only way: there is no API for it). They then see **Moderation** in the header (`/admin`) |
 
+## Production
+
+Rewatch runs as two container images, built from `apps/api/Dockerfile` (the API, which applies migrations on start and runs the background worker in the same process) and `apps/web/Dockerfile` (Next.js), with the repository root as the build context. [DEPLOY.md](DEPLOY.md) is the step-by-step for Portways at rewatch.cc, and
+
+```bash
+docker compose -f deploy/docker-compose.smoke.yml up --build -d   # the same images on your machine
+```
+
+runs them with PostgreSQL, S3 storage and a mailbox at http://localhost:8325 (site at http://localhost:3300).
+
+## Versions and releases
+
+Versions follow [Semantic Versioning](https://semver.org/) and are written up in [CHANGELOG.md](CHANGELOG.md) and on the [Releases](https://github.com/gauravxsuvo/Rewatch/releases) page; the running version is in the footer and at `/v1/health`. A release is one click: **Actions → Release → Run workflow** (see [CONTRIBUTING.md](CONTRIBUTING.md#releases)). Pull request titles are Conventional Commits (`feat:`, `fix:` …), and become the changelog.
+
 ## Testing
 
-API tests run against a real PostgreSQL: the test harness migrates a template database once, then every test file gets its own database cloned from it, so files run in parallel with full isolation. See [apps/api/test](apps/api/test).
+`npm run test:scripts` tests the release tooling. API tests run against a real PostgreSQL: the test harness migrates a template database once, then every test file gets its own database cloned from it, so files run in parallel with full isolation. See [apps/api/test](apps/api/test).

@@ -2,7 +2,8 @@ import type { AppConfig } from './config/env';
 import type { Database } from './db/client';
 import { JobName, type JobHandlers, type JobQueue } from './jobs/types';
 import type { EmailSender } from './lib/email/sender';
-import { LocalDiskStorage, type ObjectStorage } from './lib/storage';
+import type { ObjectStorage } from './lib/storage';
+import { createObjectStorage } from './lib/storage-s3';
 import { createActivityService } from './modules/activity/service';
 import { createAuthMailer } from './modules/auth/mailer';
 import { createBacklogService } from './modules/backlog/service';
@@ -34,7 +35,7 @@ export interface ServiceDeps {
   email: EmailSender;
   /** Metadata providers; defaults to those enabled by config (tests inject fakes). */
   providers?: ProviderRegistry;
-  /** Uploaded files; defaults to local disk at STORAGE_DIR (tests use memory). */
+  /** Uploaded files; defaults to the configured driver (tests use memory). */
   storage?: ObjectStorage;
   log?: { warn(obj: object, msg: string): void };
 }
@@ -49,7 +50,7 @@ export function createServices(deps: ServiceDeps) {
   const social = createSocialService({ db: deps.db });
   const profiles = createProfilesService({
     db: deps.db,
-    storage: deps.storage ?? new LocalDiskStorage(deps.config.storage.dir),
+    storage: deps.storage ?? createObjectStorage(deps.config.storage),
     social,
     media,
     people,
