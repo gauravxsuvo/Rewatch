@@ -386,7 +386,7 @@ GitHub  main ──(PR, CI)──▶ Release workflow ──▶ tag vX.Y.Z + Git
                                       └──▶ branch "production" ──▶ Portways rebuilds both projects
 Portways   rewatch-web  (apps/web/Dockerfile)  ──▶ rewatch.cc
            rewatch-api  (apps/api/Dockerfile)  ──▶ api.rewatch.cc   (migrate → API + worker)
-           PostgreSQL 18 add-on · S3 storage add-on
+           PostgreSQL add-on (16+) · S3 storage add-on
 ```
 
 - **Two images, one build context.** Portways builds one directory per project, so the web app and the API are two projects on the same repository, each built from its own Dockerfile with the repository root as context (the workspace packages and the lockfile are outside the app folders). Both are multi-stage on `node:24-bookworm-slim`, run as the unprivileged `node` user, and have a health check. The web image is Next's `standalone` output (about 390 MB, ~95 MB of memory at rest); the API image holds the tsup bundle, the production dependencies and the `drizzle/` migrations (about 480 MB, ~230 MB at rest with the worker).
@@ -405,9 +405,9 @@ Portways   rewatch-web  (apps/web/Dockerfile)  ──▶ rewatch.cc
 
 **ADR-002 Fastify API separate from Next.js.** See §1. Fastify: fast, schema-first, mature plugin ecosystem (helmet, rate-limit, cookie, swagger).
 
-**ADR-003 PostgreSQL 18 + Drizzle.** Drizzle keeps queries close to SQL (important for keyset pagination, partial indexes, CTEs), gives inferred types without codegen, and generates SQL migrations we review and can hand-edit. Functions/triggers live in hand-written migrations.
+**ADR-003 PostgreSQL (16 or newer, developed on 18) + Drizzle.** Drizzle keeps queries close to SQL (important for keyset pagination, partial indexes, CTEs), gives inferred types without codegen, and generates SQL migrations we review and can hand-edit. Functions/triggers live in hand-written migrations.
 
-**ADR-004 UUIDv7 keys.** Native `uuidv7()` in PG18. Sortable by creation time → efficient B-tree inserts and keyset cursors (`id < $cursor`). Public ids are UUIDs; human-readable slugs for media, people and lists.
+**ADR-004 UUIDv7 keys.** Native `uuidv7()` in PG18; the baseline migration supplies an equivalent function on older servers (a millisecond timestamp, random bits, version and variant set), which is how it runs on the PostgreSQL 16 that Portways offers. Sortable by creation time → efficient B-tree inserts and keyset cursors (`id < $cursor`). Public ids are UUIDs; human-readable slugs for media, people and lists.
 
 **ADR-005 Single polymorphic media table.** Avoids duplicating ratings/reviews/lists per media type. Kind-specific attributes go in typed nullable columns where commonly queried (runtime, season/episode numbers, release date) and `attributes jsonb` for rare, display-only extras. Hierarchy validated by trigger.
 

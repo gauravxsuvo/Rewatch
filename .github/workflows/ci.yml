@@ -55,6 +55,38 @@ jobs:
       - name: Build
         run: npm run build
 
+  postgres-16:
+    name: API tests on PostgreSQL 16
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: rewatch
+          POSTGRES_PASSWORD: rewatch
+          POSTGRES_DB: rewatch
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rewatch -d rewatch"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_ADMIN_URL: postgres://rewatch:rewatch@localhost:5432/postgres
+      PERF_SLACK: '3'
+    steps:
+      # The hosting platform's PostgreSQL is 16, so the production database is not the one the
+      # main job tests on (18, the development version).
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test -w @rewatch/api
+
   images:
     name: Container images build
     runs-on: ubuntu-24.04
