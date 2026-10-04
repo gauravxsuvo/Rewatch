@@ -11,6 +11,12 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    # Runtime and language majors are upgraded on purpose (see CONTRIBUTING.md), not by a bot.
+    ignore:
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
@@ -23,6 +29,9 @@ updates:
     directory: /apps/api
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: node
+        update-types: [version-update:semver-major]
     commit-message:
       prefix: 'chore(docker)'
 
@@ -30,5 +39,8 @@ updates:
     directory: /apps/web
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: node
+        update-types: [version-update:semver-major]
     commit-message:
       prefix: 'chore(docker)'

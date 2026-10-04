@@ -60,6 +60,10 @@ the SQL it wrote (remove anything unrelated), and commit it. Migrations run when
 container starts, so they must be safe to apply while the previous version is still serving.
 Do not edit a migration that has shipped.
 
+## Dependencies
+
+Dependabot opens a weekly pull request for minor and patch updates (grouped) and one per GitHub Action or base image. Merge them when CI is green. **Major versions of Node, TypeScript and the Node typings are left to people**: upgrade them together, on a branch, with the whole suite and both container images (`node:24-bookworm-slim` appears in the two Dockerfiles, `engines` in `package.json` and the CI workflow).
+
 ## Documents
 
 `plan.md` records what is done; `ARCHITECTURE.md`, `DATABASE.md`, `API.md` and
