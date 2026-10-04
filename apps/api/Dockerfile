@@ -7,7 +7,7 @@
 # API, and runs the background worker inside the same process (RUN_WORKER=true). Set
 # RUN_WORKER=false and run `node dist/worker.js` elsewhere to split them later.
 
-FROM node:24-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 WORKDIR /repo
 # Dependencies first, so they are cached until a package.json or the lockfile changes.
 COPY package.json package-lock.json ./
@@ -20,7 +20,7 @@ COPY packages/contracts packages/contracts
 COPY apps/api apps/api
 RUN npm run build -w @rewatch/api
 
-FROM node:24-bookworm-slim AS prod-deps
+FROM node:26-bookworm-slim AS prod-deps
 WORKDIR /repo
 COPY package.json package-lock.json ./
 COPY packages/contracts/package.json packages/contracts/
@@ -29,7 +29,7 @@ COPY apps/web/package.json apps/web/
 RUN npm ci --omit=dev --workspace=@rewatch/api --workspace=@rewatch/contracts \
  && npm cache clean --force
 
-FROM node:24-bookworm-slim AS runtime
+FROM node:26-bookworm-slim AS runtime
 ENV NODE_ENV=production \
     PORT=4000 \
     HOST=0.0.0.0 \
