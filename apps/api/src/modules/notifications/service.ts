@@ -3,6 +3,7 @@ import {
   UNREAD_COUNT_CAP,
   type ActivityRef,
   type CommentRef,
+  type DiscussionRef,
   type ListRef,
   type MediaSummary,
   type Notification,
@@ -21,6 +22,8 @@ import { isUuid } from '../../lib/ids';
 import type { Viewer } from '../auth/types';
 import type { MediaService } from '../media/service';
 import { noticeSubject } from '../moderation/notice';
+import { peopleRepository } from '../people/repository';
+import { toPersonSummary } from '../people/service';
 import type { SocialService } from '../social/service';
 import {
   notificationRepository as repo,
@@ -76,17 +79,20 @@ export function createNotificationsService({ db, media, social }: NotificationsS
     const idsOf = (entity: NotificationRow['entity_type']) =>
       unique(rows.filter((row) => row.entity_type === entity).map((row) => row.entity_id));
 
-    const [comments, directReviews, directLists, activities, decisions] = await Promise.all([
-      repo.commentRefs(db, idsOf('comment')),
-      repo.reviewRefs(db, idsOf('review')),
-      repo.listRefs(db, idsOf('list')),
-      repo.activityRefs(db, idsOf('activity')),
-      repo.decisionRefs(db, idsOf('moderation_action')),
-    ]);
-    // Comments hang under reviews and lists that no notification names directly.
+    const [comments, directReviews, directLists, directDiscussions, activities, decisions] =
+      await Promise.all([
+        repo.commentRefs(db, idsOf('comment')),
+        repo.reviewRefs(db, idsOf('review')),
+        repo.listRefs(db, idsOf('list')),
+        repo.discussionRefs(db, idsOf('discussion')),
+        repo.activityRefs(db, idsOf('activity')),
+        repo.decisionRefs(db, idsOf('moderation_action')),
+      ]);
+    // Comments hang under reviews, lists and discussions that no notification names directly.
     const haveReview = new Set(directReviews.map((review) => review.id));
     const haveList = new Set(directLists.map((list) => list.id));
-    const [moreReviews, moreLists] = await Promise.all([
+    const haveDiscussion = new Set(directDiscussions.map((discussion) => discussion.id));
+    const [moreReviews, moreLists, moreDiscussions] = await Promise.all([
       repo.reviewRefs(
         db,
         unique(
@@ -99,28 +105,52 @@ export function createNotificationsService({ db, media, social }: NotificationsS
         db,
         unique(comments.flatMap((c) => (c.list_id && !haveList.has(c.list_id) ? [c.list_id] : []))),
       ),
+      repo.discussionRefs(
+        db,
+        unique(
+          comments.flatMap((c) =>
+            c.discussion_id && !haveDiscussion.has(c.discussion_id) ? [c.discussion_id] : [],
+          ),
+        ),
+      ),
     ]);
     const reviews = new Map(
       [...directReviews, ...moreReviews].map((review) => [review.id, review]),
     );
     const lists = new Map([...directLists, ...moreLists].map((list) => [list.id, list]));
+    const discussions = new Map(
+      [...directDiscussions, ...moreDiscussions].map((discussion) => [discussion.id, discussion]),
+    );
 
-    const [users, works] = await Promise.all([
+    const [users, works, peopleRows] = await Promise.all([
       social.summariesByIds(
         unique([
           ...rows.flatMap((row) => row.actor_ids),
           ...[...reviews.values()].map((review) => review.user_id),
           ...[...lists.values()].map((list) => list.owner_id),
+          ...[...discussions.values()].map((discussion) => discussion.author_id),
         ]),
       ),
       media.summariesByIds(
         unique([
           ...[...reviews.values()].map((review) => review.media_id),
           ...activities.flatMap((activity) => (activity.media_id ? [activity.media_id] : [])),
+          ...[...discussions.values()].flatMap((discussion) =>
+            discussion.media_id ? [discussion.media_id] : [],
+          ),
         ]),
+      ),
+      peopleRepository.findByIds(
+        db,
+        unique(
+          [...discussions.values()].flatMap((discussion) =>
+            discussion.person_id ? [discussion.person_id] : [],
+          ),
+        ),
       ),
     ]);
     const workById = new Map<string, MediaSummary>(works.map((work) => [work.id, work]));
+    const personById = new Map(peopleRows.map((person) => [person.id, toPersonSummary(person)]));
     const commentById = new Map(comments.map((comment) => [comment.id, comment]));
     const activityById = new Map(activities.map((activity) => [activity.id, activity]));
     const decisionById = new Map(decisions.map((decision) => [decision.id, decision]));
@@ -136,6 +166,21 @@ export function createNotificationsService({ db, media, social }: NotificationsS
       const owner = list && users.get(list.owner_id);
       return list && owner ? { id, slug: list.slug, title: list.title, owner } : undefined;
     };
+    const discussionRef = (id: string): DiscussionRef | undefined => {
+      const discussion = discussions.get(id);
+      const author = discussion && users.get(discussion.author_id);
+      if (!discussion || !author) return undefined;
+      if (discussion.media_id) {
+        const work = workById.get(discussion.media_id);
+        return work
+          ? { id, title: discussion.title, author, about: { kind: 'media', media: work } }
+          : undefined;
+      }
+      const person = discussion.person_id ? personById.get(discussion.person_id) : undefined;
+      return person
+        ? { id, title: discussion.title, author, about: { kind: 'person', person } }
+        : undefined;
+    };
     const commentRef = (id: string): CommentRef | undefined => {
       const comment: CommentRefRow | undefined = commentById.get(id);
       if (!comment) return undefined;
@@ -144,6 +189,10 @@ export function createNotificationsService({ db, media, social }: NotificationsS
       if (comment.review_id) {
         const review = reviewRef(comment.review_id);
         return review ? { id, excerpt, on: { kind: 'review', review } } : undefined;
+      }
+      if (comment.discussion_id) {
+        const discussion = discussionRef(comment.discussion_id);
+        return discussion ? { id, excerpt, on: { kind: 'discussion', discussion } } : undefined;
       }
       const list = comment.list_id ? listRef(comment.list_id) : undefined;
       return list ? { id, excerpt, on: { kind: 'list', list } } : undefined;
@@ -213,6 +262,12 @@ export function createNotificationsService({ db, media, social }: NotificationsS
           if (row.entity_type === 'review') {
             const review = reviewRef(row.entity_id);
             return review ? [{ ...common, type: row.type, in: { kind: 'review', review } }] : [];
+          }
+          if (row.entity_type === 'discussion') {
+            const discussion = discussionRef(row.entity_id);
+            return discussion
+              ? [{ ...common, type: row.type, in: { kind: 'discussion', discussion } }]
+              : [];
           }
           const comment = commentRef(row.entity_id);
           return comment ? [{ ...common, type: row.type, in: { kind: 'comment', comment } }] : [];

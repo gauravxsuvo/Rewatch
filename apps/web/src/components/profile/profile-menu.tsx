@@ -6,6 +6,7 @@ import { ReportButton } from '@/components/moderation/report-dialog';
 import { apiClient } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
 import { describeError } from '@/lib/forms';
+import { EllipsisIcon } from '@/components/ui/icons';
 
 /** Overflow menu on someone else's profile: mute and block. */
 export function ProfileMenu({
@@ -76,11 +77,7 @@ export function ProfileMenu({
         onClick={() => setOpen((value) => !value)}
         className="grid size-10 place-items-center rounded-full text-muted ring-1 ring-inset ring-line transition-colors hover:text-fg hover:ring-line-strong"
       >
-        <svg viewBox="0 0 20 20" className="size-4" fill="currentColor" aria-hidden>
-          <circle cx="4" cy="10" r="1.6" />
-          <circle cx="10" cy="10" r="1.6" />
-          <circle cx="16" cy="10" r="1.6" />
-        </svg>
+        <EllipsisIcon className="size-5" />
       </button>
       {open ? (
         <div

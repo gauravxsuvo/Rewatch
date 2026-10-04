@@ -17,7 +17,7 @@ export interface AuthMailerDeps {
 
 /**
  * Delivers auth emails (`auth.mail` jobs). Link tokens are minted here, at send
- * time, so a plaintext token only ever exists in the email itself — never in
+ * time, so a plaintext token only ever exists in the email itself, never in
  * the job queue or the database.
  */
 export function createAuthMailer({ db, config, email }: AuthMailerDeps) {

@@ -4,6 +4,7 @@ import { Portrait } from '@/components/media/artwork';
 import { MediaCard } from '@/components/media/media-card';
 import { cn } from '@/lib/cn';
 import { personHref } from '@/lib/media';
+import { NextArrow } from '@/components/ui/icons';
 
 export const FAVOURITE_LABEL: Record<FavouriteCategory, string> = {
   film: 'Films',
@@ -33,7 +34,7 @@ export function FavouritesView({ favourites, self }: { favourites: Favourites; s
             href="/settings/profile#favourites"
             className="mt-6 inline-block text-sm font-medium text-accent hover:underline"
           >
-            Choose favourites →
+            Choose favourites <NextArrow />
           </Link>
         ) : null}
       </div>

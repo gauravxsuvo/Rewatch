@@ -33,8 +33,8 @@ export type MoveBody = { after: string } | { to: 'first' };
 
 /**
  * Moves `id` to index `to` of `order` (the ids as shown). Returns the new order
- * and the request that makes the server do the same — "after the item now above
- * it", or "first" — or null when nothing would change.
+ * and the request that makes the server do the same ("after the item now above
+ * it", or "first"), or null when nothing would change.
  */
 export function placement(
   order: string[],

@@ -19,8 +19,8 @@ export const searchApi = {
     return apiClient<SearchResult>(`/search?${query}`, { signal });
   },
 
-  /** What the other sources (TMDB, AniList, MusicBrainz) have under a name. */
-  lookup: (q: string, kind: ImportableKind, signal?: AbortSignal): Promise<CatalogLookup> =>
+  /** What the wider catalog has under a name: one kind, or `all` of them in one request. */
+  lookup: (q: string, kind: ImportableKind | 'all', signal?: AbortSignal): Promise<CatalogLookup> =>
     apiClient<CatalogLookup>(`/catalog/lookup?${new URLSearchParams({ q, kind })}`, { signal }),
 
   /** Asks for a work from another source to be added. */

@@ -412,7 +412,7 @@ describe('a ban', () => {
     expect(await sql(`SELECT 1 FROM users WHERE id = $1`, [ann!.id])).toHaveLength(1);
   });
 
-  it('emails the banned person why — the one message they can still receive', async () => {
+  it('emails the banned person why, the one message they can still receive', async () => {
     const [ann] = await m.users(1);
     const admin = await m.staff('admin');
     await ban(admin, ann!, { message: 'Posting threats.' });

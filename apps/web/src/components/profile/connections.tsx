@@ -6,6 +6,7 @@ import { orNotFound } from '@/lib/catalog';
 import { cn } from '@/lib/cn';
 import { profileHref } from '@/lib/media';
 import { getProfile } from '@/lib/profiles';
+import { BackArrow, NextArrow } from '@/components/ui/icons';
 
 /** Followers / following of a profile (shared by both routes). */
 export async function Connections({
@@ -27,7 +28,7 @@ export async function Connections({
   return (
     <div className="mx-auto w-full max-w-2xl px-5 pb-24 pt-12 sm:px-8 sm:pt-16">
       <Link href={profileHref(profile.username)} className="text-sm text-muted hover:text-fg">
-        ← {profile.displayName ?? `@${profile.username}`}
+        <BackArrow /> {profile.displayName ?? `@${profile.username}`}
       </Link>
       <nav aria-label="Connections" className="mt-6 flex gap-6 border-b border-line">
         {(['followers', 'following'] as const).map((tab) => (
@@ -56,7 +57,7 @@ export async function Connections({
             href={`${profileHref(profile.username, section)}?cursor=${encodeURIComponent(page.nextCursor)}`}
             className="mt-8 inline-block text-sm font-medium text-muted hover:text-fg"
           >
-            More →
+            More <NextArrow />
           </Link>
         ) : null}
       </div>

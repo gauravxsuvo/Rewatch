@@ -186,6 +186,66 @@ export function normalizeMusicBrainzSearch(groups: MbReleaseGroup[], limit: numb
     .slice(0, limit);
 }
 
+export interface MbRecording {
+  id: string;
+  title: string;
+  'artist-credit'?: MbArtistCredit[];
+  releases?: Array<{
+    id: string;
+    status?: string | null;
+    'release-group'?: Pick<
+      MbReleaseGroup,
+      'id' | 'title' | 'primary-type' | 'secondary-types' | 'first-release-date'
+    >;
+  }>;
+}
+
+/** The studio album among a song's releases, if it is on one (not a compilation or a live record). */
+function albumOf(recording: MbRecording) {
+  const groups = (recording.releases ?? []).flatMap((release) =>
+    release['release-group']?.id && release['release-group']['primary-type'] === 'Album'
+      ? [{ group: release['release-group'], official: release.status === 'Official' }]
+      : [],
+  );
+  const plain = groups.filter(({ group }) => (group['secondary-types'] ?? []).length === 0);
+  return (plain.find((entry) => entry.official) ?? plain[0] ?? groups[0])?.group;
+}
+
+/**
+ * Songs found by name, as the albums they are on: Rewatch holds a song with its album, so a
+ * search for "Karma Police" offers "OK Computer". Each album once, in the order MusicBrainz ranks the songs.
+ */
+export function normalizeMusicBrainzRecordings(
+  recordings: MbRecording[],
+  limit: number,
+): ProviderHit[] {
+  const seen = new Set<string>();
+  const hits: ProviderHit[] = [];
+  for (const recording of recordings) {
+    if (hits.length >= limit) break;
+    const group = albumOf(recording);
+    const title = group ? shortText(group.title) : null;
+    if (!group || !title || seen.has(group.id)) continue;
+    seen.add(group.id);
+    const names = (recording['artist-credit'] ?? []).map(
+      (credit) => `${credit.name}${credit.joinphrase ?? ''}`,
+    );
+    hits.push({
+      kind: 'album',
+      externalId: group.id,
+      title,
+      year: parseDate(group['first-release-date']).year,
+      posterUrl: `https://coverartarchive.org/release-group/${group.id}/front-250`,
+      byline: shortText(names.join('').trim(), 300),
+      overview: shortText(`Has the song “${recording.title}”`, 200),
+    });
+  }
+  return hits;
+}
+
+/** Songs get at least this many places among the results, so a name that is also an album title does not hide them. */
+const SONG_PLACES = 3;
+
 const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export class MusicBrainzProvider implements MediaProvider {
@@ -208,7 +268,24 @@ export class MusicBrainzProvider implements MediaProvider {
         fmt: 'json',
       },
     );
-    return normalizeMusicBrainzSearch(response['release-groups'] ?? [], limit);
+    const albums = normalizeMusicBrainzSearch(response['release-groups'] ?? [], limit);
+    // Songs too, as the albums they are on. If this half fails the albums are still an answer.
+    const songs = await this.http
+      .getJson<{ recordings?: MbRecording[] }>('/ws/2/recording', {
+        query: `(${words})`,
+        limit: '25',
+        fmt: 'json',
+      })
+      .then((found) => normalizeMusicBrainzRecordings(found.recordings ?? [], limit))
+      .catch((error: unknown) => {
+        if (error instanceof ProviderError) return [];
+        throw error;
+      });
+    const fresh = songs.filter(
+      (song) => !albums.some((album) => album.externalId === song.externalId),
+    );
+    const reserved = Math.min(SONG_PLACES, fresh.length);
+    return [...albums.slice(0, limit - reserved), ...fresh].slice(0, limit);
   }
 
   async fetchMedia(kind: ImportableKind, externalId: string): Promise<NormalizedMedia> {

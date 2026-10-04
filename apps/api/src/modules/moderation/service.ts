@@ -45,6 +45,7 @@ import { authRepository } from '../auth/repository';
 import type { RequestContext, Viewer } from '../auth/types';
 import { commentsRepository, subjectOf } from '../comments/repository';
 import type { CommentsService } from '../comments/service';
+import type { DiscussionsService } from '../discussions/service';
 import type { ListsService } from '../lists/service';
 import { notificationRepository } from '../notifications/repository';
 import type { ProfilesService } from '../profiles/service';
@@ -65,6 +66,7 @@ export interface ModerationServiceDeps {
   reviews: ReviewsService;
   lists: ListsService;
   comments: CommentsService;
+  discussions: DiscussionsService;
   profiles: ProfilesService;
   tracking: TrackingService;
 }
@@ -125,7 +127,10 @@ function decodeCaseCursor(cursor: string | undefined, sort: 'oldest' | 'most_rep
   const keys = sort === 'oldest' ? ['at', 't', 'id'] : ['n', 'at', 't', 'id'];
   return decodeCursor(cursor, keys, (c) => {
     if (typeof c.at !== 'string' || Number.isNaN(Date.parse(c.at))) throw new Error('at');
-    if (typeof c.t !== 'string' || !['review', 'comment', 'list', 'user'].includes(c.t)) {
+    if (
+      typeof c.t !== 'string' ||
+      !['review', 'comment', 'list', 'discussion', 'user'].includes(c.t)
+    ) {
       throw new Error('t');
     }
     if (typeof c.id !== 'string' || !isUuid(c.id)) throw new Error('id');
@@ -148,6 +153,7 @@ export function createModerationService({
   reviews,
   lists,
   comments,
+  discussions,
   profiles,
   tracking,
 }: ModerationServiceDeps) {
@@ -207,6 +213,8 @@ export function createModerationService({
         return (await comments.visibleStub(viewerId, id))?.author_id;
       case 'list':
         return (await lists.visibleStub(viewerId, id))?.owner_id;
+      case 'discussion':
+        return (await discussions.visibleStub(viewerId, id))?.author_id;
       case 'user': {
         if (!(await socialRepository.isVisibleUser(db, id))) return undefined;
         const blocks = await socialRepository.isBlockedEitherWay(db, viewerId, id);
@@ -370,7 +378,7 @@ export function createModerationService({
               break;
             }
             default:
-              throw badRequest('This applies to a review, comment or list');
+              throw badRequest('This applies to a review, comment, list or discussion');
           }
         } else {
           const kind = entityType;
@@ -620,6 +628,7 @@ export function createModerationService({
           reviews: row.reviews,
           comments: row.comments,
           lists: row.lists,
+          discussions: row.discussions,
           reportsAgainstOpen: row.reports_open,
           reportsAgainstTotal: row.reports_total,
           reportsFiled: row.reports_filed,

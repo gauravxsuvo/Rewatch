@@ -57,6 +57,8 @@ export const mergeCountsSchema = z.object({
   backlogItems: z.number().int(),
   favourites: z.number().int(),
   reviews: z.number().int(),
+  /** Discussions about the duplicate (they move to the survivor). */
+  discussions: z.number().int(),
   listItems: z.number().int(),
   activities: z.number().int(),
   credits: z.number().int(),

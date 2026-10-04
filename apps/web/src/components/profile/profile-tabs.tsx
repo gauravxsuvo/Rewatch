@@ -8,7 +8,7 @@ type Tab =
   | 'profile'
   | Extract<
       ProfileSection,
-      'activity' | 'diary' | 'ratings' | 'backlog' | 'reviews' | 'lists' | 'stats'
+      'activity' | 'diary' | 'ratings' | 'backlog' | 'reviews' | 'lists' | 'stats' | 'taste'
     >;
 
 const LABEL: Record<Tab, string> = {
@@ -20,9 +20,10 @@ const LABEL: Record<Tab, string> = {
   lists: 'Lists',
   backlog: 'Backlog',
   stats: 'Stats',
+  taste: 'Taste',
 };
 
-/** Profile, Activity, Diary, Ratings, Reviews, Lists, Backlog, Stats — only the sections this viewer may open. */
+/** Profile, Activity, Diary, Ratings, Reviews, Lists, Backlog, Stats, Taste: only the sections this viewer may open. */
 export function ProfileTabs({ profile, active }: { profile: Profile; active: Tab }) {
   const tabs: Tab[] = [
     'profile',
@@ -33,6 +34,8 @@ export function ProfileTabs({ profile, active }: { profile: Profile; active: Tab
     ...(profile.access.backlog ? (['backlog'] as const) : []),
     // Statistics follow the diary setting (ADR-049).
     ...(profile.access.diary ? (['stats'] as const) : []),
+    // Taste is read from the diary and the ratings (ADR-057): it needs both.
+    ...(profile.access.diary && profile.access.ratings ? (['taste'] as const) : []),
   ];
   if (tabs.length === 1) return null;
   return (

@@ -7,6 +7,7 @@ import { errorMessage } from '@/components/tracking/use-tracking';
 import { cn } from '@/lib/cn';
 import { reviewsApi } from './api';
 import { ReviewCard } from './review-card';
+import { NextArrow } from '@/components/ui/icons';
 
 const SORTS: Array<{ value: ReviewSort; label: string }> = [
   { value: 'popular', label: 'Popular' },
@@ -132,7 +133,13 @@ export function ReviewList({
           disabled={loading}
           className="mt-6 text-sm font-medium text-muted hover:text-fg disabled:opacity-60"
         >
-          {loading ? 'Loading…' : 'More reviews →'}
+          {loading ? (
+            'Loading…'
+          ) : (
+            <>
+              More reviews <NextArrow />
+            </>
+          )}
         </button>
       ) : null}
     </div>

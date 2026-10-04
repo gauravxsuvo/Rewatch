@@ -1,4 +1,4 @@
-# Rewatch — Environment
+# Rewatch: Environment
 
 All configuration comes from environment variables, validated at startup by Zod (`apps/api/src/config/env.ts`). The API and the worker refuse to start with invalid configuration. Copy `.env.example` to `.env` for local development; the API loads `.env` from the repository root.
 

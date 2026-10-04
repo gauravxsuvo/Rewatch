@@ -13,7 +13,7 @@ export async function generateMetadata({
   const { username, slug } = await params;
   const list = await getList(username, slug);
   const author = list.owner.displayName ?? `@${list.owner.username}`;
-  const title = `${list.title} — a list by ${author}`;
+  const title = `${list.title}, a list by ${author}`;
   const description = list.description
     ? excerpt(list.description, 180).text
     : `${itemCountLabel(list.itemCount)} · a list on Rewatch.`;

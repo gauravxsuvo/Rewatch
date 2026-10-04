@@ -124,7 +124,7 @@ function render(content: EmailContent, siteUrl: string): Template {
         ]
       : []),
     ...(content.notice ? [content.notice] : []),
-    `— Rewatch · ${TAGLINE}\n${FOOTNOTE}\n${siteUrl}`,
+    `Rewatch · ${TAGLINE}\n${FOOTNOTE}\n${siteUrl}`,
   ].join('\n\n');
 
   const pill = `<span class="${alert ? 'pill-alert' : 'pill-info'}" style="display:inline-block;padding:4px 10px;border-radius:999px;background:${alert ? LIGHT.alertPill : LIGHT.infoPill};color:${alert ? LIGHT.alertPillText : LIGHT.infoPillText};font-family:${SANS};font-size:11px;font-weight:700;letter-spacing:.08em;line-height:1.4;text-transform:uppercase">${escapeHtml(content.eyebrow)}</span>`;
@@ -180,7 +180,7 @@ ${action}${notice}
   return { subject: content.subject, text, html };
 }
 
-/** "48 hours", "1 hour", "30 minutes" — for "this link expires in …". */
+/** "48 hours", "1 hour", "30 minutes", for "this link expires in …". */
 export function describeDuration(ms: number): string {
   const hours = ms / 3_600_000;
   if (Number.isInteger(hours) && hours >= 1) return hours === 1 ? '1 hour' : `${hours} hours`;

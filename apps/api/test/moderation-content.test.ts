@@ -106,7 +106,7 @@ describe('a review', () => {
     expect((await as(bob!).get(`/v1/reviews/${review.id}`)).statusCode).toBe(404);
   });
 
-  it('cannot be edited by its author while moderated, only deleted — and not counted out twice', async () => {
+  it('cannot be edited by its author while moderated, only deleted, and not counted out twice', async () => {
     const [ann, bob] = await m.users(2);
     const mod = await m.staff();
     const review = await m.review(ann!);

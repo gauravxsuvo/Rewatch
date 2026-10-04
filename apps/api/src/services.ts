@@ -12,19 +12,24 @@ import { createAuthService } from './modules/auth/service';
 import { createProviderRegistry, type ProviderRegistry } from './modules/catalog-import/registry';
 import { createCommentsService } from './modules/comments/service';
 import { createDiscoveryService } from './modules/discovery/service';
+import { createDiscussionsService } from './modules/discussions/service';
 import { createCatalogImportService } from './modules/catalog-import/service';
 import { createCatalogMergeService } from './modules/catalog-merge/service';
+import { createImportsService } from './modules/imports/service';
 import { createListsService } from './modules/lists/service';
 import { createMediaService } from './modules/media/service';
 import { createModerationMailer } from './modules/moderation/mailer';
+import { createMoodsService } from './modules/moods/service';
 import { createModerationService } from './modules/moderation/service';
 import { createNotificationsService } from './modules/notifications/service';
 import { createPeopleService } from './modules/people/service';
 import { createProfilesService } from './modules/profiles/service';
+import { createRecommendationsService } from './modules/recommendations/service';
 import { createReviewsService } from './modules/reviews/service';
 import { createSearchService } from './modules/search/service';
 import { createSocialService } from './modules/social/service';
 import { createStatisticsService } from './modules/statistics/service';
+import { createTasteService } from './modules/taste/service';
 import { createTrackingService } from './modules/tracking/service';
 import { createUsersService } from './modules/users/service';
 
@@ -57,11 +62,15 @@ export function createServices(deps: ServiceDeps) {
   });
   const tracking = createTrackingService({ db: deps.db, media, social, log: deps.log });
   const statistics = createStatisticsService({ db: deps.db, social, people });
+  const taste = createTasteService({ db: deps.db, social, media, people, statistics });
+  const moods = createMoodsService({ db: deps.db, media });
+  const recommendations = createRecommendationsService({ db: deps.db, media, social, taste });
   const diary = createDiaryService({ db: deps.db, media, social, tracking });
   const backlog = createBacklogService({ db: deps.db, media, social, tracking });
   const reviews = createReviewsService({ db: deps.db, media, social, tracking });
   const lists = createListsService({ db: deps.db, media, people, social, tracking });
-  const comments = createCommentsService({ db: deps.db, reviews, lists });
+  const discussions = createDiscussionsService({ db: deps.db, media, social, tracking });
+  const comments = createCommentsService({ db: deps.db, reviews, lists, discussions });
   const search = createSearchService({ db: deps.db, media, lists, social });
   const discovery = createDiscoveryService({ db: deps.db, media, lists, social });
   const activity = createActivityService({
@@ -81,6 +90,7 @@ export function createServices(deps: ServiceDeps) {
     reviews,
     lists,
     comments,
+    discussions,
     profiles,
     tracking,
   });
@@ -98,12 +108,22 @@ export function createServices(deps: ServiceDeps) {
     activity,
     notifications,
     moderation,
+    moods,
+    discussions,
   });
   const catalogImport = createCatalogImportService({
     db: deps.db,
     jobs: deps.jobs,
     providers: deps.providers ?? createProviderRegistry(deps.config.catalog, deps.db),
     media,
+    log: deps.log,
+  });
+  const imports = createImportsService({
+    db: deps.db,
+    jobs: deps.jobs,
+    tracking,
+    backlog,
+    catalogImport,
     log: deps.log,
   });
   const catalogMerge = createCatalogMergeService({
@@ -126,8 +146,12 @@ export function createServices(deps: ServiceDeps) {
     search,
     discovery,
     catalogImport,
+    imports,
     catalogMerge,
     statistics,
+    taste,
+    moods,
+    recommendations,
     social,
     profiles,
     tracking,
@@ -136,6 +160,7 @@ export function createServices(deps: ServiceDeps) {
     reviews,
     lists,
     comments,
+    discussions,
     activity,
     notifications,
   };
@@ -156,6 +181,9 @@ export function createJobHandlers(services: Services): JobHandlers {
     [JobName.CatalogImport]: async (job) => {
       await services.catalogImport.runImportJob(job);
     },
+    [JobName.ImportRun]: async (job) => {
+      await services.imports.runJob(job);
+    },
     [JobName.CatalogRefresh]: async () => {
       await services.catalogImport.refreshStale();
     },
@@ -171,12 +199,26 @@ export function createJobHandlers(services: Services): JobHandlers {
     [JobName.StatisticsReconcile]: async () => {
       await services.statistics.reconcile();
     },
+    [JobName.TasteRefresh]: async () => {
+      await services.taste.refreshDue();
+    },
+    [JobName.TasteMaintain]: async () => {
+      await services.taste.maintain();
+    },
+    [JobName.MoodsRefresh]: async () => {
+      await services.moods.refresh();
+    },
+    [JobName.RecommendationsMaintain]: async () => {
+      await services.recommendations.maintain();
+    },
     [JobName.ConversationMaintain]: async () => {
       await services.reviews.maintain();
       await services.lists.maintain();
+      await services.discussions.maintain();
       await services.activity.maintain();
       await services.notifications.maintain();
       await services.moderation.maintain();
+      await services.imports.maintain();
     },
   };
 }

@@ -10,9 +10,9 @@ import { likePrefix, type SearchTerms } from './query';
 /**
  * Every search is two steps: a CTE ranks ids (so the expensive per-row columns of
  * the presentation are computed for one page, never for every match), then the
- * page's rows are read in the same order. Scores add up readable pieces —
+ * page's rows are read in the same order. Scores add up readable pieces:
  * exact title, starts with, text rank, similarity (typos), a matching year, a
- * little popularity — so a result's place can be explained (ADR-044).
+ * little popularity. That way a result's place can be explained (ADR-044).
  */
 
 /** The tsquery as one bound constant, so the GIN indexes can serve it. */

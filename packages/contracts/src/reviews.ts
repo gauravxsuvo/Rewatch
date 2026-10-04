@@ -62,9 +62,10 @@ export const likeResultSchema = z.object({ liked: z.boolean(), likeCount: z.numb
 
 export const commentSchema = z.object({
   id: z.uuid(),
-  /** A comment hangs under a review or under a list: exactly one of these is set. */
+  /** A comment hangs under a review, a list or a discussion: exactly one of these is set. */
   reviewId: z.uuid().nullable(),
   listId: z.uuid().nullable(),
+  discussionId: z.uuid().nullable(),
   /** The top-level comment this replies to, or null. */
   parentId: z.uuid().nullable(),
   /** Null for a deleted comment kept as a placeholder because it has replies. */

@@ -129,6 +129,26 @@ describe('catalog lookup (other sources)', () => {
     expect(second.items.find((item) => item.externalId === `${w}-2`)?.inCatalog).toBeNull();
   });
 
+  it('can ask for every kind at once, in one request', async () => {
+    const w = word();
+    const user = await signup(ctx().app);
+    fake.hits = [
+      hit(`${w} Delta`, `${w}-1`, 2018),
+      { ...hit(`${w} Delta Show`, `${w}-2`, 2019), kind: 'series' },
+    ];
+    const before = fake.searches;
+    const res = await as(user).get(`/v1/catalog/lookup?q=${encodeURIComponent(w)}&kind=all`);
+    expect(res.statusCode, res.body).toBe(200);
+    const body = res.json<CatalogLookup>();
+    expect(body.items.map((item) => `${item.kind}:${item.title}`)).toEqual([
+      `film:${w} Delta`,
+      `series:${w} Delta Show`,
+    ]);
+    expect(body.unavailable).toEqual([]);
+    // One film search and one series search, for one request.
+    expect(fake.searches - before).toBe(2);
+  });
+
   it('asks each provider once for the same typing, whatever the spacing and case', async () => {
     const w = word();
     const user = await signup(ctx().app);

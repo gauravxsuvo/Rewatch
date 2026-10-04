@@ -21,7 +21,7 @@ const NOTE_MAX = 1000;
 
 /**
  * The works and people of a list, in the owner's order. The owner can drag an
- * item (or use the arrow buttons — they work with a keyboard and on touch
+ * item (or use the arrow buttons, which work with a keyboard and on touch
  * screens), jot a note, choose a work as the cover, or remove an item. Others
  * see it read-only.
  */

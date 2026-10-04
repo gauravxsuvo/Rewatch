@@ -30,18 +30,18 @@ const ROWS: Array<{ key: keyof Settings; label: string; hint: string }> = [
   {
     key: 'profileVisibility',
     label: 'Profile',
-    hint: 'Bio, links, banner, who you follow, and your reviews.',
+    hint: 'Bio, links, banner, who you follow, and what you write: reviews, discussions and replies.',
   },
   { key: 'favouritesVisibility', label: 'Favourites', hint: 'Your pinned films, series, albums…' },
   {
     key: 'diaryVisibility',
     label: 'Diary & statistics',
-    hint: 'What you watched and listened to, and when, and the numbers drawn from it.',
+    hint: 'What you watched and listened to, and when, and the numbers drawn from it. Your Taste DNA is read from this and your ratings, so it needs both open.',
   },
   {
     key: 'ratingsVisibility',
     label: 'Ratings & likes',
-    hint: 'Your ratings page, the stars and hearts on your diary entries, and the rating figures in your statistics.',
+    hint: 'Your ratings page, the stars and hearts on your diary entries, and the rating figures in your statistics. Keep them private and nobody can match their taste with yours or be offered it, and your ratings are never part of why a work is picked for someone else.',
   },
   { key: 'backlogVisibility', label: 'Backlog', hint: 'What you want to watch or listen to.' },
   { key: 'activityVisibility', label: 'Activity', hint: 'Your updates in other people’s feeds.' },
@@ -136,10 +136,10 @@ export function PrivacyForm({ initial }: { initial: Settings }) {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3.5 ring-1 ring-line">
         <div className="min-w-0">
           <label htmlFor="show-spoilers" className="text-sm font-medium">
-            Spoilers in reviews
+            Spoilers in reviews and discussions
           </label>
           <p className="text-sm text-subtle">
-            Reviews marked as spoilers show a shield instead of the text.
+            Reviews and discussions marked as spoilers show a shield instead of the text.
           </p>
         </div>
         <select

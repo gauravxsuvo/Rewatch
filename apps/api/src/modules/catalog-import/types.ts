@@ -109,8 +109,16 @@ export interface MediaProvider {
   readonly kinds: readonly ImportableKind[];
   /** Fetches a top-level work with its children, credits and genres. */
   fetchMedia(kind: ImportableKind, externalId: string): Promise<NormalizedMedia>;
-  /** What the provider has under a name: the best few of one kind. */
-  search(kind: ImportableKind, query: string, limit: number): Promise<ProviderHit[]>;
+  /**
+   * What the provider has under a name: the best few of one kind. A `year` asks for works
+   * released then, where the provider can filter by it (the others ignore it).
+   */
+  search(
+    kind: ImportableKind,
+    query: string,
+    limit: number,
+    options?: { year?: number },
+  ): Promise<ProviderHit[]>;
 }
 
 export type ProviderErrorReason =

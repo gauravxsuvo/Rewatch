@@ -1,6 +1,7 @@
-import type { CreditGroups, MediaDetail, MediaSummary } from '@rewatch/contracts';
+import type { CreditGroups, MediaDetail, MediaSummary, WorkMoods } from '@rewatch/contracts';
 import Link from 'next/link';
 import { Fragment, Suspense, type ReactNode } from 'react';
+import { apiServer } from '@/lib/api/server';
 import { getChildren, getRelated } from '@/lib/catalog';
 import { formatDate } from '@/lib/format';
 import {
@@ -14,15 +15,19 @@ import {
   profileHref,
   relationLabel,
   ROLE_LABEL,
+  outboundLinks,
 } from '@/lib/media';
 import { EpisodeList } from '@/components/tracking/episode-list';
 import { SeasonGrid } from '@/components/tracking/season-grid';
 import { ListsSection } from '@/components/lists/lists-section';
+import { WorkMoodsPanel } from '@/components/moods/work-moods';
+import { DiscussionsSection } from '@/components/discussions/discussions-section';
 import { ReviewsSection } from '@/components/reviews/reviews-section';
 import { StatsSummary } from '@/components/tracking/stats-summary';
 import { TrackerPanel } from '@/components/tracking/tracker-panel';
 import { Artwork, Portrait } from './artwork';
 import { MediaCard, MediaGrid } from './media-card';
+import { NextArrow } from '@/components/ui/icons';
 
 const HEADLINE_ROLES = ['artist', 'creator', 'director'] as const;
 
@@ -251,9 +256,9 @@ function Hero({ media, credits }: { media: MediaDetail; credits: CreditGroups })
             {media.overview}
           </p>
         ) : null}
-        {media.externalLinks.length > 0 ? (
+        {outboundLinks(media.externalLinks).length > 0 ? (
           <p className="mt-7 flex flex-wrap gap-x-4 gap-y-1 text-sm text-subtle">
-            {media.externalLinks.map((link) => (
+            {outboundLinks(media.externalLinks).map((link) => (
               <a
                 key={link.url}
                 href={link.url}
@@ -285,7 +290,7 @@ function Children({
   if (children.length === 0) return null;
   const more = moreHref ? (
     <Link href={moreHref} className="text-sm font-medium text-muted hover:text-fg">
-      More →
+      More <NextArrow />
     </Link>
   ) : null;
 
@@ -396,6 +401,19 @@ function Credits({ credits, media }: { credits: CreditGroups; media: MediaDetail
   );
 }
 
+/** How a film, series or album feels: its moods, and the chance to tag it for those who have seen it. */
+async function MoodsSection({ mediaId }: { mediaId: string }) {
+  const moods = await apiServer<WorkMoods>(`/media/${mediaId}/moods`).catch(() => null);
+  if (!moods) return null;
+  // Nothing to show and nothing the visitor could do about it.
+  if (moods.items.length === 0 && !moods.canVote && moods.reason === 'signed_out') return null;
+  return (
+    <Section id="moods" title="How it feels">
+      <WorkMoodsPanel mediaId={mediaId} initial={moods} />
+    </Section>
+  );
+}
+
 async function Related({ mediaId }: { mediaId: string }) {
   const related = await getRelated(mediaId);
   if (related.items.length === 0) return null;
@@ -489,8 +507,19 @@ export function MediaPage({
           </Suspense>
         ) : null}
         <Credits credits={credits} media={media} />
+        {media.kind === 'film' || media.kind === 'series' || media.kind === 'album' ? (
+          <Suspense fallback={null}>
+            <MoodsSection mediaId={media.id} />
+          </Suspense>
+        ) : null}
         <Suspense fallback={<SectionSkeleton />}>
           <ReviewsSection mediaId={media.id} viewerId={viewer?.id ?? null} />
+        </Suspense>
+        <Suspense fallback={null}>
+          <DiscussionsSection
+            about={{ kind: 'media', mediaId: media.id, mediaKind: media.kind, title: media.title }}
+            signedIn={signedIn}
+          />
         </Suspense>
         <Suspense fallback={null}>
           <ListsSection mediaId={media.id} title={media.title} />

@@ -333,7 +333,7 @@ describe('listing', () => {
 });
 
 describe('editing and deleting', () => {
-  it('edits date, rewatch flag, note and the recorded rating — not your current rating', async () => {
+  it('edits date, rewatch flag, note and the recorded rating, not your current rating', async () => {
     const user = await signup(ctx().app);
     const film = await works.film();
     const { entry } = await log(user, {

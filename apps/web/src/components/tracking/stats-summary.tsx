@@ -2,6 +2,7 @@ import type { MediaStats } from '@rewatch/contracts';
 import { apiServer } from '@/lib/api/server';
 import { histogramHeights } from '@/lib/tracking';
 import { Stars } from './stars';
+import { StarGlyph } from '@/components/ui/icons';
 
 const count = (value: number) => value.toLocaleString('en');
 
@@ -63,7 +64,11 @@ export async function StatsSummary({
             </div>
             <div aria-hidden className="mt-1.5 flex justify-between text-xs text-subtle">
               <span>½</span>
-              <span>★★★★★</span>
+              <span className="flex gap-px">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <StarGlyph key={n} className="size-3" />
+                ))}
+              </span>
             </div>
           </div>
         ) : null}
@@ -82,7 +87,7 @@ export async function StatsSummary({
         </dl>
       ) : stats.ratingCount === 0 ? (
         <p className="mt-4 border-t border-line pt-4 text-sm text-subtle">
-          Nobody has logged this yet — be the first.
+          Nobody has logged this yet. Be the first.
         </p>
       ) : null}
     </section>

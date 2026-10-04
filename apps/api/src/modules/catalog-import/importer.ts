@@ -260,7 +260,7 @@ async function upsertMedia(
 }
 
 /**
- * Turns normalised provider data into catalog rows — the only writer of the
+ * Turns normalised provider data into catalog rows, the only writer of the
  * catalog. Idempotent: re-importing updates the same rows (matched by external
  * ids, then by position under the parent, then conservatively by title + year),
  * replaces only rows contributed by the same source, and never erases a value

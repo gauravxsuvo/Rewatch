@@ -135,7 +135,7 @@ describe('comments on a list', () => {
         `INSERT INTO comments (author_id, review_id, parent_id, body) VALUES ($1, $2, $3, 'wrong thread')`,
         [owner.id, review.id, top.id],
       ),
-    ).rejects.toThrow(/comments_parent_valid|same review or list/);
+    ).rejects.toThrow(/comments_parent_valid|same review, list or discussion/);
   });
 
   it('is as visible as the list: private is the owner’s, unlisted is for anyone with the link', async () => {

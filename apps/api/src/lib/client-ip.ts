@@ -31,7 +31,7 @@ function validIp(value: string | undefined): string | undefined {
  * Behind a platform edge the socket address is the edge's, and `X-Forwarded-For` is
  * whatever the last hop decided to keep. Two sources are believed instead, in order:
  *
- * 1. the web server — it proves who it is with the shared secret, and tells us the
+ * 1. the web server: it proves who it is with the shared secret, and tells us the
  *    address *its* edge saw (every browser request, and every server-side render,
  *    reaches the API from the web server, so without this the whole site would share
  *    one address and one rate limit);

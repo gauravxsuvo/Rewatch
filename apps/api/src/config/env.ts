@@ -321,7 +321,7 @@ function sessionConfig(env: Env): SessionConfig {
   const secureCookie = env.NODE_ENV === 'production' || (env.SESSION_COOKIE_SECURE ?? false);
   return {
     // The __Host- prefix makes browsers refuse the cookie unless it is Secure,
-    // host-only and Path=/ — it cannot be planted by a sibling subdomain.
+    // host-only and Path=/, so it cannot be planted by a sibling subdomain.
     cookieName: secureCookie ? '__Host-rewatch_session' : 'rewatch_session',
     secureCookie,
     idleTtlMs: 30 * DAY_MS,

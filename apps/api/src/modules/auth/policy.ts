@@ -61,7 +61,7 @@ export function passwordWeakness(
 ): string | null {
   const lower = password.toLowerCase();
   if (COMMON_PASSWORDS.has(lower) || COMMON_PASSWORDS.has(normalise(password))) {
-    return 'This password is too common — choose something less predictable';
+    return 'This password is too common. Choose something less predictable';
   }
   if (new Set(password).size < 5) {
     return 'Use a greater variety of characters';

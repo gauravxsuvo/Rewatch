@@ -5,6 +5,7 @@ import { ListGrid } from '@/components/lists/list-grid';
 import { apiServer } from '@/lib/api/server';
 import { profileHref } from '@/lib/media';
 import { requireViewer } from '@/lib/session';
+import { BackArrow } from '@/components/ui/icons';
 
 export const metadata: Metadata = { title: 'Saved lists' };
 
@@ -15,7 +16,7 @@ export default async function SavedListsPage() {
     <div className="mx-auto w-full max-w-5xl px-5 pb-24 pt-10 sm:px-8 sm:pt-14">
       <p className="text-sm text-muted">
         <Link href={profileHref(viewer.username, 'lists')} className="hover:text-fg">
-          ← Your lists
+          <BackArrow /> Your lists
         </Link>
       </p>
       <h1 className="mt-2 font-display text-4xl leading-tight sm:text-5xl">Saved lists</h1>

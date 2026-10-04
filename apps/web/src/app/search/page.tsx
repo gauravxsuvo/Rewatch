@@ -34,6 +34,7 @@ import {
   type SearchTab,
 } from '@/lib/search';
 import { getViewer } from '@/lib/session';
+import { NextArrow } from '@/components/ui/icons';
 
 export async function generateMetadata({ searchParams }: PageProps<'/search'>): Promise<Metadata> {
   const q = cleanQuery(single((await searchParams).q));
@@ -44,6 +45,8 @@ export async function generateMetadata({ searchParams }: PageProps<'/search'>): 
 const TABS: SearchTab[] = ['all', 'works', 'people', 'members', 'lists', 'reviews'];
 const ALL_LIMIT = 6;
 const PAGE_LIMIT = 24;
+/** Fewer works than this in the catalog and the other sources are searched at once. */
+const AUTO_BELOW = 6;
 
 type Group = Exclude<SearchTab, 'all'>;
 
@@ -105,7 +108,7 @@ function Section({
             href={searchHref({ q, tab: group })}
             className="text-sm font-medium text-muted hover:text-fg"
           >
-            See all →
+            See all <NextArrow />
           </Link>
         ) : null}
       </div>
@@ -179,12 +182,20 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
 
   const groups: Group[] = ['works', 'people', 'members', 'lists', 'reviews'];
   const empty = all ? groups.every((group) => all[group].length === 0) : one?.items.length === 0;
+  // When the catalog has few works for this search (it only holds what people have added so
+  // far), the other sources open by themselves instead of waiting to be asked.
+  const worksShown = all
+    ? all.works.length
+    : tab === 'works' && one && !one.nextCursor && !cursor
+      ? one.items.length
+      : null;
   const sources = (
     <OtherSources
       key={q}
       q={q}
       signedIn={viewer !== null}
       initialKind={kind === 'film' || kind === 'series' || kind === 'album' ? kind : undefined}
+      auto={worksShown !== null && worksShown < AUTO_BELOW}
     />
   );
 
@@ -276,7 +287,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
                   href={searchHref({ q, tab, kind, cursor: one.nextCursor })}
                   className="text-sm font-medium text-muted hover:text-fg"
                 >
-                  More →
+                  More <NextArrow />
                 </Link>
               </div>
             ) : null}

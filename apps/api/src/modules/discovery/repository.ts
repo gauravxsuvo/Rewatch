@@ -42,7 +42,7 @@ export type FriendRow = { media_id: string; friends: number; user_ids: string[] 
 export type ShelfRow = SummaryRow & { rating_count: number; rating_sum: number };
 
 /** The kinds a shelf may be narrowed to: anime is a format of films and series. */
-function narrow(kind: ExploreKind | undefined): SQL {
+export function narrow(kind: ExploreKind | undefined): SQL {
   switch (kind) {
     case undefined:
       return sql`m.kind IN ('film', 'series', 'album')`;

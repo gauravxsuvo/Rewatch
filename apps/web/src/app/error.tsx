@@ -26,8 +26,8 @@ export default function ErrorPage({
         That didn&apos;t <em className="text-accent">load.</em>
       </h1>
       <p className="mt-4 leading-relaxed text-muted">
-        It is probably only a hiccup on our side — we may be in the middle of an update. Try again
-        in a moment.
+        It is probably only a hiccup on our side, and we may be in the middle of an update. Try
+        again in a moment.
       </p>
       {error.digest ? <p className="mt-3 text-xs text-subtle">Reference: {error.digest}</p> : null}
       <div className="mt-8 flex justify-center gap-3">

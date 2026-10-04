@@ -6,11 +6,12 @@ import { ButtonLink } from '@/components/ui/button';
 import { parseFilters } from '@/lib/activity';
 import { apiServer } from '@/lib/api/server';
 import { getViewer } from '@/lib/session';
+import { NextArrow } from '@/components/ui/icons';
 
 const LOOP = [
   {
     title: 'Discover',
-    body: 'Films, series, anime and music in one place — connected by the people who make them and the people who love them.',
+    body: 'Films, series, anime and music in one place, connected by the people who make them and the people who love them.',
   },
   {
     title: 'Track',
@@ -22,7 +23,7 @@ const LOOP = [
   },
   {
     title: 'People',
-    body: 'Find people whose taste overlaps yours — and let them lead you somewhere you would never have looked.',
+    body: 'Find people whose taste overlaps yours, and let them lead you somewhere you would never have looked.',
   },
 ] as const;
 
@@ -51,8 +52,8 @@ export default async function HomePage({ searchParams }: PageProps<'/'>) {
           This is where you keep your <em className="text-accent">taste.</em>
         </h1>
         <p className="mt-7 max-w-xl text-lg leading-relaxed text-muted">
-          Rewatch is a home for everything you watch and listen to — and a way to find the people
-          who love it as much as you do.
+          Rewatch is a home for everything you watch and listen to, and a way to find the people who
+          love it as much as you do.
         </p>
         <div className="mt-10 flex flex-wrap gap-3">
           {viewer ? (
@@ -80,7 +81,7 @@ export default async function HomePage({ searchParams }: PageProps<'/'>) {
                 In the catalog
               </h2>
               <Link href="/browse" className="text-sm font-medium text-muted hover:text-fg">
-                Browse everything →
+                Browse everything <NextArrow />
               </Link>
             </div>
             <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 sm:gap-x-5 md:grid-cols-4 lg:grid-cols-6">

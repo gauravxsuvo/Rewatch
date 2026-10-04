@@ -2,14 +2,17 @@ import type { PersonCreditPage, PersonDetail } from '@rewatch/contracts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { cache } from 'react';
+import { cache, Suspense } from 'react';
 import { Portrait } from '@/components/media/artwork';
+import { DiscussionsSection } from '@/components/discussions/discussions-section';
 import { MediaCard, MediaGrid } from '@/components/media/media-card';
 import { apiServer } from '@/lib/api/server';
 import { orNotFound } from '@/lib/catalog';
 import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/format';
-import { countryName, personHref, ROLE_TAB } from '@/lib/media';
+import { countryName, outboundLinks, personHref, ROLE_TAB } from '@/lib/media';
+import { getViewer } from '@/lib/session';
+import { NextArrow } from '@/components/ui/icons';
 
 const getPerson = cache((slug: string) =>
   orNotFound(apiServer<PersonDetail>(`/people/${encodeURIComponent(slug)}`)),
@@ -38,7 +41,7 @@ export async function personMetadata(slug: string): Promise<Metadata> {
   const person = await getPerson(slug);
   return {
     title: person.name,
-    description: person.bio ?? `${person.name} on Rewatch — films, series and music.`,
+    description: person.bio ?? `${person.name} on Rewatch. Films, series and music.`,
     alternates: { canonical: personHref(person) },
   };
 }
@@ -69,6 +72,7 @@ export async function PersonRoute({
         apiServer<PersonCreditPage>(`/people/${encodeURIComponent(person.slug)}/credits?${query}`),
       )
     : { items: [], nextCursor: null };
+  const viewer = await getViewer().catch(() => null);
   const square = credits.items.length > 0 && credits.items.every((c) => c.media.kind === 'album');
   const facts = lifeLine(person);
 
@@ -91,9 +95,9 @@ export async function PersonRoute({
       {person.bio ? (
         <p className="mt-8 max-w-2xl text-[15px] leading-relaxed">{person.bio}</p>
       ) : null}
-      {person.externalLinks.length > 0 ? (
+      {outboundLinks(person.externalLinks).length > 0 ? (
         <p className="mt-5 flex flex-wrap gap-x-4 text-sm text-subtle">
-          {person.externalLinks.map((link) => (
+          {outboundLinks(person.externalLinks).map((link) => (
             <a
               key={link.url}
               href={link.url}
@@ -155,10 +159,19 @@ export async function PersonRoute({
               href={`${canonical}?role=${active}&cursor=${encodeURIComponent(credits.nextCursor)}`}
               className="text-sm font-medium text-muted hover:text-fg"
             >
-              More →
+              More <NextArrow />
             </Link>
           </div>
         ) : null}
+      </div>
+      <div className="mt-14">
+        <Suspense fallback={null}>
+          <DiscussionsSection
+            about={{ kind: 'person', personId: person.id, title: person.name }}
+            slug={person.slug}
+            signedIn={viewer !== null}
+          />
+        </Suspense>
       </div>
     </article>
   );

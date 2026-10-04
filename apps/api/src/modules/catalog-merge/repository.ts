@@ -32,6 +32,7 @@ const ZERO: MergeCounts = {
   backlogItems: 0,
   favourites: 0,
   reviews: 0,
+  discussions: 0,
   listItems: 0,
   activities: 0,
   credits: 0,
@@ -121,6 +122,11 @@ export const catalogMergeRepository = {
         sql`SELECT count(*)::int AS n FROM reviews r JOIN merge_pairs p ON r.media_id = p.loser
             WHERE r.deleted_at IS NULL`,
       ),
+      discussions: await scalar(
+        tx,
+        sql`SELECT count(*)::int AS n FROM discussions d JOIN merge_pairs p ON d.media_id = p.loser
+            WHERE d.deleted_at IS NULL`,
+      ),
       listItems: await scalar(
         tx,
         sql`SELECT count(*)::int AS n FROM list_items li JOIN merge_pairs p ON li.media_id = p.loser`,
@@ -165,6 +171,11 @@ export const catalogMergeRepository = {
   async personCounts(tx: DbExecutor): Promise<MergeCounts> {
     return {
       ...ZERO,
+      discussions: await scalar(
+        tx,
+        sql`SELECT count(*)::int AS n FROM discussions d JOIN merge_pairs p ON d.person_id = p.loser
+            WHERE d.deleted_at IS NULL`,
+      ),
       favourites: await scalar(
         tx,
         sql`SELECT count(*)::int AS n FROM profile_favourites f JOIN merge_pairs p ON f.person_id = p.loser`,
@@ -276,6 +287,15 @@ export const catalogMergeRepository = {
       FROM merge_pairs p WHERE r.spoiler_through_media_id = p.loser
     `);
 
+    // Discussions follow the work (nothing about them can collide: there is no limit per person).
+    await tx.execute(
+      sql`UPDATE discussions d SET media_id = p.survivor FROM merge_pairs p WHERE d.media_id = p.loser`,
+    );
+    await tx.execute(sql`
+      UPDATE discussions d SET spoiler_through_media_id = p.survivor
+      FROM merge_pairs p WHERE d.spoiler_through_media_id = p.loser
+    `);
+
     // Lists: a work twice in one list keeps the survivor's place; every touched list counts again
     // and changes version, so an editor with the list open is told.
     await tx.execute(sql`
@@ -355,6 +375,40 @@ export const catalogMergeRepository = {
       sql`UPDATE external_ids e SET media_id = p.survivor FROM merge_pairs p WHERE e.media_id = p.loser`,
     );
 
+    // Moods: people's tags move to the survivor (one tag per person and mood), the duplicate has
+    // no moods of its own any more, and the survivor's votes are counted again. Its genres were
+    // just merged, so the hourly job re-derives what they suggest.
+    await tx.execute(sql`
+      DELETE FROM media_tag_votes l USING merge_pairs p
+      WHERE l.media_id = p.loser AND EXISTS (SELECT 1 FROM media_tag_votes s
+        WHERE s.media_id = p.survivor AND s.mood_id = l.mood_id AND s.user_id = l.user_id)
+    `);
+    await tx.execute(
+      sql`UPDATE media_tag_votes l SET media_id = p.survivor FROM merge_pairs p WHERE l.media_id = p.loser`,
+    );
+    await tx.execute(sql`DELETE FROM media_moods m USING merge_pairs p WHERE m.media_id = p.loser`);
+    await tx.execute(sql`
+      INSERT INTO media_moods (media_id, mood_id, votes)
+      SELECT v.media_id, v.mood_id, count(*)::int
+      FROM media_tag_votes v JOIN users u ON u.id = v.user_id AND u.status <> 'banned'
+      WHERE v.media_id IN (SELECT survivor FROM merge_pairs)
+      GROUP BY v.media_id, v.mood_id
+      ON CONFLICT (media_id, mood_id) DO UPDATE SET votes = EXCLUDED.votes, updated_at = now()
+    `);
+
+    // What people hid from their picks follows the work; the stored picks of the duplicate go.
+    await tx.execute(sql`
+      DELETE FROM recommendation_feedback l USING merge_pairs p
+      WHERE l.media_id = p.loser AND EXISTS (SELECT 1 FROM recommendation_feedback s
+        WHERE s.user_id = l.user_id AND s.media_id = p.survivor)
+    `);
+    await tx.execute(
+      sql`UPDATE recommendation_feedback l SET media_id = p.survivor FROM merge_pairs p WHERE l.media_id = p.loser`,
+    );
+    await tx.execute(
+      sql`DELETE FROM recommendations r USING merge_pairs p WHERE r.media_id = p.loser`,
+    );
+
     // The survivor keeps its own description and picks up what only the duplicate had.
     await tx.execute(sql`
       UPDATE media s SET
@@ -420,6 +474,11 @@ export const catalogMergeRepository = {
       sql`UPDATE media_credits c SET person_id = p.survivor FROM merge_pairs p WHERE c.person_id = p.loser`,
     );
     await mergeFavourites(tx, 'person_id');
+
+    // Discussions about the person follow them.
+    await tx.execute(
+      sql`UPDATE discussions d SET person_id = p.survivor FROM merge_pairs p WHERE d.person_id = p.loser`,
+    );
 
     await tx.execute(sql`
       CREATE TEMP TABLE merge_lists ON COMMIT DROP AS

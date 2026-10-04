@@ -8,6 +8,7 @@ const ZERO: MergeCounts = {
   backlogItems: 0,
   favourites: 0,
   reviews: 0,
+  discussions: 0,
   listItems: 0,
   activities: 0,
   credits: 0,

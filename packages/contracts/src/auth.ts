@@ -8,7 +8,7 @@ export type UserRole = (typeof USER_ROLES)[number];
 /**
  * `active`; `suspended` (may sign in and read, may not create content, until
  * `suspendedUntil`); `banned` (may not sign in); `deactivated` (hidden from
- * everyone, signing in reactivates — also the state during the deletion grace period).
+ * everyone, signing in reactivates, also the state during the deletion grace period).
  */
 export const ACCOUNT_STATUSES = ['active', 'suspended', 'banned', 'deactivated'] as const;
 export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];

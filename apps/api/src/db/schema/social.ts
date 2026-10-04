@@ -224,9 +224,14 @@ export const userStats = pgTable(
     droppedCount: integer().notNull().default(0),
     backlogCount: integer().notNull().default(0),
     statsCheckedAt: timestamptz(),
+    /** When their statistics rows last changed: what the taste profile is refreshed from (Phase 13). */
+    statsChangedAt: timestamptz(),
   },
   (t) => [
     index('user_stats_checked_idx').on(t.statsCheckedAt.asc().nullsFirst()),
+    index('user_stats_changed_idx')
+      .on(t.statsChangedAt)
+      .where(sql`${t.statsChangedAt} IS NOT NULL`),
     check('user_stats_followers_check', sql`${t.followersCount} >= 0`),
     check('user_stats_following_check', sql`${t.followingCount} >= 0`),
     check(

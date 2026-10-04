@@ -16,6 +16,7 @@ import {
 import { users } from './auth';
 import { media } from './catalog';
 import { MODERATION_STATES, oneOf, primaryId, timestamps, timestamptz, tsvector } from './columns';
+import { discussions } from './discussions';
 import { lists } from './lists';
 import { diaryEntries } from './tracking';
 
@@ -122,9 +123,10 @@ export const reviewLikes = pgTable(
 );
 
 /**
- * Comments on a review or on a list (exactly one of `review_id` and `list_id`),
- * one level of replies (`parent_id` is a top-level comment of the same review
- * or list: a trigger, rewritten in `0006_lists.sql`, checks it). A deleted
+ * Comments on a review, a list or a discussion (exactly one of `review_id`, `list_id`
+ * and `discussion_id`), one level of replies (`parent_id` is a top-level comment of
+ * the same review, list or discussion: a trigger, rewritten in `0015_discussions.sql`,
+ * checks it). A deleted
  * comment keeps its row with an empty body so replies keep their place.
  */
 export const comments = pgTable(
@@ -134,6 +136,7 @@ export const comments = pgTable(
     authorId: userRef(),
     reviewId: uuid().references(() => reviews.id, { onDelete: 'cascade' }),
     listId: uuid().references(() => lists.id, { onDelete: 'cascade' }),
+    discussionId: uuid().references(() => discussions.id, { onDelete: 'cascade' }),
     parentId: uuid(),
     body: text().notNull(),
     likeCount: integer().notNull().default(0),
@@ -157,6 +160,9 @@ export const comments = pgTable(
     index('comments_list_idx')
       .on(t.listId, t.createdAt, t.id)
       .where(sql`${t.parentId} IS NULL AND ${t.listId} IS NOT NULL`),
+    index('comments_discussion_idx')
+      .on(t.discussionId, t.createdAt, t.id)
+      .where(sql`${t.parentId} IS NULL AND ${t.discussionId} IS NOT NULL`),
     index('comments_replies_idx')
       .on(t.parentId, t.createdAt, t.id)
       .where(sql`${t.parentId} IS NOT NULL`),
@@ -174,7 +180,10 @@ export const comments = pgTable(
         AND (${t.deletedAt} IS NOT NULL OR char_length(${t.body}) >= 1)`,
     ),
     check('comments_like_count_check', sql`${t.likeCount} >= 0`),
-    check('comments_subject_check', sql`num_nonnulls(${t.reviewId}, ${t.listId}) = 1`),
+    check(
+      'comments_subject_check',
+      sql`num_nonnulls(${t.reviewId}, ${t.listId}, ${t.discussionId}) = 1`,
+    ),
   ],
 );
 

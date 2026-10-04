@@ -29,7 +29,10 @@ export function createDatabase(options: DatabaseOptions): DatabaseHandle {
     application_name: options.applicationName ?? 'rewatch-api',
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
-    options: `-c statement_timeout=${options.statementTimeoutMs ?? 15_000}`,
+    // JIT compiles an expression per query, which is far dearer than running a short one: the
+    // notification centre's visibility checks cost 170 ms of compiling for 2 ms of work. Every
+    // query this application runs is short, so it is off.
+    options: `-c statement_timeout=${options.statementTimeoutMs ?? 15_000} -c jit=off`,
   });
   // An idle client erroring (e.g. DB restart) must not crash the process.
   pool.on('error', (error) => options.onPoolError?.(error));

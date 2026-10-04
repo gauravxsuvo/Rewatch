@@ -190,7 +190,7 @@ export function DiaryList({
           open
           onClose={() => setEditing(null)}
           title="Edit entry"
-          subtitle={`${editing.media.title} — changes this entry only, not your current rating`}
+          subtitle={`${editing.media.title}. This changes this entry only, not your current rating.`}
           submitLabel="Save"
           verb={verb(editing)}
           initial={{

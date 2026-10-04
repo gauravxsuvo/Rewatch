@@ -41,7 +41,7 @@ const BYLINE_NAMES = 2;
 
 /**
  * "Denis Villeneuve", "Radiohead", "Frank Ocean, …": the most defining credit
- * of an item — its own primary artists / creators / directors, else those of its
+ * of an item, its own primary artists / creators / directors, else those of its
  * top-level ancestor (an episode takes the series' creators).
  */
 export function bylineFor(row: SummaryRow, credits: Map<string, BylineCreditRow[]>): string | null {

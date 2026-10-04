@@ -10,6 +10,7 @@ import { orNotFound } from '@/lib/catalog';
 import { KIND_LABEL, profileHref } from '@/lib/media';
 import { getProfile } from '@/lib/profiles';
 import { getViewer } from '@/lib/session';
+import { NextArrow } from '@/components/ui/icons';
 
 const KINDS: MediaKind[] = ['film', 'series', 'album'];
 const PAGE_SIZE = 20;
@@ -85,7 +86,7 @@ export default async function ReviewsPage({
           href={hrefWith(base, { kind, cursor: page.nextCursor })}
           className="mt-10 inline-block text-sm font-medium text-muted hover:text-fg"
         >
-          Older reviews →
+          Older reviews <NextArrow />
         </Link>
       ) : null}
     </div>

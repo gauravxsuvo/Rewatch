@@ -22,7 +22,8 @@ const WORKS = 60_000;
 const USERS = 25_000;
 const LISTS = 8_000;
 const REVIEWS = 30_000;
-const BUDGET_MS = 250;
+/** Time budgets are for a developer's machine; a shared CI runner sets PERF_SLACK to allow for being slower. */
+const BUDGET_MS = 250 * Number(process.env.PERF_SLACK ?? 1);
 
 type PlanNode = {
   'Node Type': string;
@@ -332,7 +333,7 @@ describe('search at volume', () => {
     });
   }
 
-  // (The words here are common by construction — every review holds a few of sixty — so the
+  // (The words here are common by construction, every review holds a few of sixty, so the
   // planner may rightly read the table; the question is whether the index can serve a rarer word.)
   for (const q of ['worth watching', 'scenes', 'moon']) {
     it(`finds reviews for “${q}” from the full-text index`, async () => {

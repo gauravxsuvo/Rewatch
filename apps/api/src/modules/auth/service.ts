@@ -413,15 +413,15 @@ export function createAuthService({ db, config, jobs, identity }: AuthServiceDep
         throw conflict(AuthErrorCode.AlreadyVerified, 'Your email is already verified');
       }
       if (await repo.hasRecentToken(db, user.id, 'verify_email', EMAIL_RESEND_COOLDOWN_SECONDS)) {
-        throw rateLimited(EMAIL_RESEND_COOLDOWN_SECONDS, 'We just sent one — check your inbox.');
+        throw rateLimited(EMAIL_RESEND_COOLDOWN_SECONDS, 'We just sent one. Check your inbox.');
       }
       await jobs.send(JobName.AuthMail, { kind: 'verify_email', userId: user.id });
     },
 
     /** Always succeeds from the caller's point of view (no account enumeration). */
     /**
-     * Does the same constant work for every address — the account lookup,
-     * cooldown and audit happen in the mail job — so neither the response nor
+     * Does the same constant work for every address (the account lookup,
+     * cooldown and audit happen in the mail job), so neither the response nor
      * its timing reveals whether an account exists.
      */
     async forgotPassword(email: string, ctx: RequestContext): Promise<void> {

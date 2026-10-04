@@ -6,7 +6,7 @@
 #   docker compose -f deploy/docker-compose.smoke.yml down -v
 #
 # Same Dockerfiles, same NODE_ENV=production checks, an S3 bucket for uploads, real SMTP
-# (a local sink), and the web server reaching the API over its own address — nothing is
+# (a local sink), and the web server reaching the API over its own address; nothing is
 # shared with the development stack in docker-compose.yml. Secrets here are throwaways.
 
 name: rewatch-smoke

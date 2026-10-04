@@ -13,6 +13,7 @@ import { moderationApi } from '@/components/moderation/api';
 import { errorMessage } from '@/components/tracking/use-tracking';
 import { Notice } from '@/components/ui/notice';
 import { ActionRow, AuditRow, CaseRow, ContentRow, UserRow } from './rows';
+import { NextArrow } from '@/components/ui/icons';
 
 /** Which rows a list shows. */
 type Kind = 'cases' | 'content' | 'actions' | 'users' | 'audit';
@@ -122,7 +123,13 @@ export function PagedList<K extends Kind>({
           disabled={loading}
           className="mt-5 text-sm font-medium text-muted hover:text-fg disabled:opacity-60"
         >
-          {loading ? 'Loading…' : 'Load more →'}
+          {loading ? (
+            'Loading…'
+          ) : (
+            <>
+              Load more <NextArrow />
+            </>
+          )}
         </button>
       ) : null}
     </div>

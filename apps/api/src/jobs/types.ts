@@ -13,6 +13,8 @@ export const JobName = {
   AuthCleanup: 'auth.cleanup',
   /** Fetches one work from a provider and imports it (retried while the provider is down). */
   CatalogImport: 'catalog.import',
+  /** Works through the films of one history import (a Letterboxd export) in slices; carries the import's id only. */
+  ImportRun: 'import.run',
   /** Enqueues re-imports of stale works and prunes the provider fetch log (scheduled). */
   CatalogRefresh: 'catalog.refresh',
   /** Recomputes follower/following counters from the graph and fixes drift (scheduled). */
@@ -26,6 +28,14 @@ export const JobName = {
    * of works or a fault), then re-checks those checked longest ago, repairing any difference (scheduled).
    */
   StatisticsReconcile: 'statistics.reconcile',
+  /** Works out the taste profile of people whose statistics changed since their last one (scheduled every 15 minutes). */
+  TasteRefresh: 'taste.refresh',
+  /** Counts how many people have each trait afresh, re-works the oldest profiles and drops old match caches (scheduled nightly). */
+  TasteMaintain: 'taste.maintain',
+  /** Works every title's moods out from its genres and counts the votes people gave them afresh, writing only what changed (scheduled hourly). */
+  MoodsRefresh: 'moods.refresh',
+  /** Drops picks that were worked out long ago and nobody has opened since (scheduled nightly). */
+  RecommendationsMaintain: 'recommendations.maintain',
   /**
    * Repairs review, comment, list and activity counters, removes old tombstones and
    * activities and notifications whose subject is gone, applies notification retention
@@ -49,11 +59,16 @@ export interface JobPayloads {
   'account.purge': Record<string, never>;
   'auth.cleanup': Record<string, never>;
   'catalog.import': CatalogImportBody;
+  'import.run': { importId: string };
   'catalog.refresh': Record<string, never>;
   'social.reconcile': Record<string, never>;
   'discovery.scores': Record<string, never>;
   'tracking.reconcile': Record<string, never>;
   'statistics.reconcile': Record<string, never>;
+  'taste.refresh': Record<string, never>;
+  'taste.maintain': Record<string, never>;
+  'moods.refresh': Record<string, never>;
+  'recommendations.maintain': Record<string, never>;
   'conversation.maintain': Record<string, never>;
 }
 

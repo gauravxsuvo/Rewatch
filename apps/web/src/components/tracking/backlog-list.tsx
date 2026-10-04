@@ -11,6 +11,7 @@ import {
   ArrowUpIcon,
   CheckIcon,
   GripIcon,
+  NextArrow,
   PencilIcon,
   TrashIcon,
 } from '@/components/ui/icons';
@@ -26,7 +27,7 @@ const NOTE_MAX = 280;
 
 /**
  * A backlog in the order the owner chose. The owner can drag items (or use the
- * arrow buttons — they work with a keyboard and on touch screens), jot a note,
+ * arrow buttons, which work with a keyboard and on touch screens), jot a note,
  * mark something done, or remove it. Others see it read-only.
  */
 export function BacklogList({
@@ -186,7 +187,7 @@ export function BacklogList({
             href="/browse"
             className="mt-5 inline-block text-sm font-medium text-accent hover:underline"
           >
-            Browse the catalogue →
+            Browse the catalogue <NextArrow />
           </Link>
         ) : null}
       </div>

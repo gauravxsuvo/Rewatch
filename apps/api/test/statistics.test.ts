@@ -542,7 +542,7 @@ describe('the lists', () => {
 });
 
 describe('the current state', () => {
-  it('counts what is in progress, on hold, dropped, queued and liked — for all time only', async () => {
+  it('counts what is in progress, on hold, dropped, queued and liked, for all time only', async () => {
     const user = await signup(ctx().app);
     const [a, b, c] = [await works.series([2]), await works.series([2]), await works.series([2])];
     await track(user, a.series, { status: 'in_progress' });
@@ -571,7 +571,7 @@ describe('the current state', () => {
 });
 
 describe('who may see them', () => {
-  it('follows the diary setting: private, followers only, public — and 404 is indistinguishable', async () => {
+  it('follows the diary setting: private, followers only, public, and 404 is indistinguishable', async () => {
     const [owner, stranger, follower] = [
       await signup(ctx().app),
       await signup(ctx().app),

@@ -7,7 +7,7 @@ import { userSummarySchema } from './social';
 // ── Enums & limits ───────────────────────────────────────────────────────────
 
 /**
- * Where a review, comment or list stands. Everything but `visible` is hidden
+ * Where a review, comment, list or discussion stands. Everything but `visible` is hidden
  * from everyone except its author (who sees a notice) and moderators.
  *  - `hidden`: withheld, the author still reads their own text;
  *  - `removed`: taken down, the text is withheld from the author too.
@@ -15,8 +15,11 @@ import { userSummarySchema } from './social';
 export const MODERATION_STATES = ['visible', 'hidden', 'removed'] as const;
 export type ModerationState = (typeof MODERATION_STATES)[number];
 
-/** What can be reported, and what moderators act on. A `user` is a profile. */
-export const REPORT_ENTITY_TYPES = ['review', 'comment', 'list', 'user'] as const;
+/**
+ * What can be reported, and what moderators act on. A `user` is a profile; a
+ * `comment` is also a reply in a discussion.
+ */
+export const REPORT_ENTITY_TYPES = ['review', 'comment', 'list', 'discussion', 'user'] as const;
 export type ReportEntityType = (typeof REPORT_ENTITY_TYPES)[number];
 
 export const REPORT_REASONS = [
@@ -56,7 +59,7 @@ export type NotifiedAction = (typeof NOTIFIED_ACTIONS)[number];
 export const MODERATION_ACTIONS = [...NOTIFIED_ACTIONS, 'dismiss'] as const;
 export type ModerationAction = (typeof MODERATION_ACTIONS)[number];
 
-/** Actions on a review, comment or list. */
+/** Actions on a review, comment, list or discussion. */
 export const CONTENT_ACTIONS = ['hide', 'remove', 'restore'] as const;
 /** Actions on a person. `scrub` clears the free text and images of a profile. */
 export const PERSON_ACTIONS = ['warn', 'suspend', 'unsuspend', 'ban', 'unban', 'scrub'] as const;
@@ -71,7 +74,7 @@ export const MODERATION_NOTE_MAX = 2_000;
 export const SUSPENSION_MAX_DAYS = 365;
 
 export const ModerationErrorCode = {
-  /** Reviews, comments and lists that moderators acted on cannot be edited, only deleted. */
+  /** Reviews, comments, lists and discussions that moderators acted on cannot be edited, only deleted. */
   ContentModerated: 'content_moderated',
   /** The thing is already in that state (or someone just changed it): reload and look again. */
   Conflict: 'moderation_conflict',
@@ -237,6 +240,7 @@ export const adminUserDetailSchema = z.object({
     reviews: z.number().int(),
     comments: z.number().int(),
     lists: z.number().int(),
+    discussions: z.number().int(),
     reportsAgainstOpen: z.number().int(),
     reportsAgainstTotal: z.number().int(),
     reportsFiled: z.number().int(),
@@ -265,7 +269,7 @@ export const auditPageSchema = pageSchema(auditEntrySchema);
 export const reportCreateBodySchema = z
   .object({
     entityType: z.enum(REPORT_ENTITY_TYPES),
-    /** The review, comment or list id, or the user's id for a profile. */
+    /** The review, comment, list or discussion id, or the user's id for a profile. */
     entityId: z.uuid(),
     reason: z.enum(REPORT_REASONS),
     details: multiLine(REPORT_DETAILS_MAX).optional(),
@@ -294,7 +298,7 @@ export const moderationActionBodySchema = z
     const onContent = (CONTENT_ACTIONS as readonly string[]).includes(body.action);
     const onPerson = (PERSON_ACTIONS as readonly string[]).includes(body.action);
     if (onContent && body.entityType === 'user') {
-      issue('entityType', 'This applies to a review, comment or list');
+      issue('entityType', 'This applies to a review, comment, list or discussion');
     }
     if (onPerson && body.entityType !== 'user') {
       issue('entityType', 'This applies to a person: use their id');
@@ -337,7 +341,7 @@ export const adminUserParamsSchema = z.object({ id: z.uuid() });
 
 export const adminContentQuerySchema = pageQuerySchema.extend({
   state: z.enum(['hidden', 'removed']).optional(),
-  type: z.enum(['review', 'comment', 'list']).optional(),
+  type: z.enum(['review', 'comment', 'list', 'discussion']).optional(),
 });
 
 export const moderationActionsQuerySchema = pageQuerySchema.extend({

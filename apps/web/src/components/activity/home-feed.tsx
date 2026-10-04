@@ -38,7 +38,14 @@ export async function HomeFeed({ viewer, filters }: { viewer: Me; filters: Activ
                   : 'Follow people and what they log, rate, review and list shows up here. Open anyone’s profile to follow them.'}
               </p>
               {filtered ? null : (
-                <div className="mt-6 flex justify-center gap-3">
+                <div className="mt-6 flex flex-wrap justify-center gap-3">
+                  <ButtonLink href="/for-you">Picked for you</ButtonLink>
+                  <ButtonLink href="/people" variant="secondary">
+                    People with your taste
+                  </ButtonLink>
+                  <ButtonLink href="/moods" variant="secondary">
+                    Pick a mood
+                  </ButtonLink>
                   <ButtonLink href="/browse" variant="secondary">
                     Browse the catalog
                   </ButtonLink>

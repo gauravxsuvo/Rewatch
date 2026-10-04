@@ -7,6 +7,7 @@ import { apiServer } from '@/lib/api/server';
 import { mergeSummary } from '@/lib/catalog-admin';
 import { formatDate } from '@/lib/format';
 import { profileHref } from '@/lib/media';
+import { NextArrow } from '@/components/ui/icons';
 
 export const metadata: Metadata = { title: 'Catalog · Moderation' };
 
@@ -23,7 +24,7 @@ export default async function CatalogPage({ searchParams }: PageProps<'/admin/ca
         <p className="mt-2 max-w-2xl text-sm text-muted">
           The same film, series, album or person can arrive twice when two sources know it under
           different ids. Merging keeps one and turns the other into a redirect: everything people
-          did with the duplicate — ratings, diary, reviews, lists, favourites — moves to the one
+          did with the duplicate (ratings, diary, reviews, lists and favourites) moves to the one
           that stays. It cannot be undone.
         </p>
         <div className="mt-6">
@@ -43,7 +44,7 @@ export default async function CatalogPage({ searchParams }: PageProps<'/admin/ca
               <li key={entry.id} className="px-4 py-3 text-sm">
                 <p>
                   <span className="font-medium">{entry.fromTitle}</span>{' '}
-                  <span className="text-subtle">→</span>{' '}
+                  <NextArrow className="text-subtle" />{' '}
                   <span className="font-medium">{entry.intoTitle}</span>{' '}
                   <span className="rounded-full px-2 py-0.5 text-xs text-subtle ring-1 ring-inset ring-line">
                     {entry.entity === 'media' ? 'work' : 'person'}
@@ -76,7 +77,7 @@ export default async function CatalogPage({ searchParams }: PageProps<'/admin/ca
               href={`/admin/catalog?cursor=${encodeURIComponent(log.nextCursor)}`}
               className="text-sm font-medium text-muted hover:text-fg"
             >
-              Older →
+              Older <NextArrow />
             </Link>
           </div>
         ) : null}

@@ -124,7 +124,8 @@ export const reviewSearchPageSchema = pageSchema(reviewHitSchema);
 
 export const catalogLookupQuerySchema = z.object({
   q: searchTextSchema,
-  kind: z.enum(IMPORTABLE_KINDS),
+  /** `all` asks for films, series and albums at once, in one request. */
+  kind: z.enum([...IMPORTABLE_KINDS, 'all']),
 });
 
 export const providerCandidateSchema = z.object({

@@ -64,7 +64,7 @@ export class StatsLedger {
       WHERE media_id = ANY(${ids}::uuid[]) ORDER BY media_id FOR UPDATE
     `);
     // Counters never go below zero: if one ever drifted, a user's request must not
-    // fail on it — `tracking.reconcile` repairs it overnight.
+    // fail on it; `tracking.reconcile` repairs it overnight.
     await db.execute(sql`
       UPDATE media_stats s SET
         rating_count = greatest(s.rating_count + d.rating_count, 0),

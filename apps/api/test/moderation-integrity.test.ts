@@ -49,7 +49,7 @@ describe('the decision log is append-only', () => {
     expect(await sql(`SELECT 1 FROM moderation_actions WHERE id = $1`, [done.id])).toHaveLength(1);
   });
 
-  it('lets an erased account’s references go empty — and only that', async () => {
+  it('lets an erased account’s references go empty, and only that', async () => {
     const { ann, mod, done } = await decision();
     // Pointing a decision at someone else is a change, not an erasure.
     expect(
@@ -406,7 +406,7 @@ describe('making staff', () => {
       metadata: { from: 'user', to: 'moderator', via: 'cli' },
     });
 
-    // Nothing changes — and nothing is written — when the role is already that.
+    // Nothing changes, and nothing is written, when the role is already that.
     await setRole(db, ann!.username, 'moderator');
     expect(
       await sql(`SELECT 1 FROM audit_log WHERE action = 'admin.role_changed' AND entity_id = $1`, [

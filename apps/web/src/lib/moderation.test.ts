@@ -51,10 +51,11 @@ describe('reasons', () => {
   it('offer spoilers for writing and impersonation for people only, and always "something else"', () => {
     expect(reasonsFor('review')).toContain('spoilers');
     expect(reasonsFor('comment')).toContain('spoilers');
+    expect(reasonsFor('discussion')).toContain('spoilers');
     expect(reasonsFor('list')).not.toContain('spoilers');
     expect(reasonsFor('user')).not.toContain('spoilers');
     expect(reasonsFor('user')).toContain('impersonation');
-    for (const type of ['review', 'comment', 'list'] as const) {
+    for (const type of ['review', 'comment', 'list', 'discussion'] as const) {
       expect(reasonsFor(type)).not.toContain('impersonation');
     }
     for (const type of REPORT_ENTITY_TYPES) expect(reasonsFor(type).at(-1)).toBe('other');

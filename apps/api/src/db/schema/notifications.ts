@@ -88,7 +88,7 @@ export const notifications = pgTable(
         WHEN 'activity_like' THEN ${t.entityType} = 'activity'
         WHEN 'comment' THEN ${t.entityType} = 'comment'
         WHEN 'reply' THEN ${t.entityType} = 'comment'
-        WHEN 'mention' THEN ${t.entityType} IN ('comment', 'review')
+        WHEN 'mention' THEN ${t.entityType} IN ('comment', 'review', 'discussion')
         WHEN 'moderation' THEN ${t.entityType} = 'moderation_action'
         ELSE FALSE END)`,
     ),

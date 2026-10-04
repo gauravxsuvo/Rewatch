@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { errorMessage } from '@/components/tracking/use-tracking';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
+import { cn } from '@/lib/cn';
 import type { NotificationViewer } from '@/lib/notifications';
 import { announceUnread, notificationsApi } from './api';
 import { NotificationItem } from './notification-item';
@@ -20,12 +21,15 @@ export function NotificationList({
   unreadOnly,
   viewer,
   empty,
+  compact = false,
 }: {
   initial: Page<Notification>;
   unreadOnly: boolean;
   viewer: NotificationViewer;
   /** Shown when there is nothing. */
   empty: ReactNode;
+  /** The narrow, card-less version for the slide-over panel (no Refresh button). */
+  compact?: boolean;
 }) {
   const router = useRouter();
   const [items, setItems] = useState(initial.items);
@@ -113,7 +117,7 @@ export function NotificationList({
     }
   }
 
-  const refresh = (
+  const refresh = compact ? null : (
     <Button variant="ghost" size="sm" onClick={() => router.refresh()}>
       Refresh
     </Button>
@@ -122,7 +126,7 @@ export function NotificationList({
   if (items.length === 0 && cursor === null) {
     return (
       <>
-        <div className="mb-6 flex justify-end">{refresh}</div>
+        {refresh ? <div className="mb-6 flex justify-end">{refresh}</div> : null}
         {empty}
       </>
     );
@@ -131,10 +135,10 @@ export function NotificationList({
   const anyUnread = items.some((item) => !item.read);
   return (
     <div>
-      <div className="mb-6 flex items-center justify-end gap-2">
+      <div className={cn('flex items-center justify-end gap-2', compact ? 'mb-2 px-2' : 'mb-6')}>
         {refresh}
         <Button
-          variant="secondary"
+          variant={compact ? 'ghost' : 'secondary'}
           size="sm"
           onClick={() => void markAll()}
           disabled={!anyUnread || marking}
@@ -142,10 +146,10 @@ export function NotificationList({
           {marking ? 'Marking…' : 'Mark all as read'}
         </Button>
       </div>
-      <ol className="flex flex-col gap-3">
+      <ol className={cn('flex flex-col', compact ? 'gap-0.5' : 'gap-3')}>
         {items.map((item) => (
           <li key={item.id}>
-            <NotificationItem item={item} viewer={viewer} onOpen={open} />
+            <NotificationItem item={item} viewer={viewer} onOpen={open} compact={compact} />
           </li>
         ))}
       </ol>
@@ -155,13 +159,15 @@ export function NotificationList({
         </Notice>
       ) : null}
       {cursor ? (
-        <div ref={end} className="mt-8">
+        <div ref={end} className={compact ? 'mt-4 px-2' : 'mt-8'}>
           <Button variant="secondary" onClick={() => void more()} disabled={loading}>
             {loading ? 'Loading…' : error ? 'Try again' : 'Show more'}
           </Button>
         </div>
       ) : (
-        <p className="mt-8 text-center text-sm text-subtle">That’s everything.</p>
+        <p className={cn('text-center text-sm text-subtle', compact ? 'mt-6' : 'mt-8')}>
+          That’s everything.
+        </p>
       )}
     </div>
   );

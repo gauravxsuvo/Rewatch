@@ -36,6 +36,11 @@ export default function GuidelinesPage() {
             The site hides them from people who have not got that far.
           </li>
           <li>
+            In a discussion, keep the title free of spoilers (it is shown to everyone) and put them
+            in the text under the spoiler switch. Keep to the subject of the film, series, album or
+            person it is about.
+          </li>
+          <li>
             Ratings and reviews should be your own. No fake accounts, no trading ratings, no
             undisclosed paid or coordinated reviews.
           </li>
@@ -61,11 +66,11 @@ export default function GuidelinesPage() {
 
       <Clause title="When something is wrong">
         <p>
-          Use the <strong className="text-fg">Report</strong> button on the review, comment, list or
-          profile. Pick a reason; you can add detail. Moderators read each report, hide or remove
-          what breaks these rules, and can warn, suspend or ban the person responsible. A report
-          does not hide anything by itself, and reporting in bad faith is itself against the rules.
-          Blocking or muting someone is always available and immediate.
+          Use the <strong className="text-fg">Report</strong> button on the review, comment, list,
+          discussion or profile. Pick a reason; you can add detail. Moderators read each report,
+          hide or remove what breaks these rules, and can warn, suspend or ban the person
+          responsible. A report does not hide anything by itself, and reporting in bad faith is
+          itself against the rules. Blocking or muting someone is always available and immediate.
         </p>
         <p>
           If a decision was made about your content or account, we tell you what and why. If you

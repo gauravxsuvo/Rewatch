@@ -18,6 +18,7 @@ import { apiClient } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/cn';
 import { describeError } from '@/lib/forms';
+import { ArrowDownIcon, ArrowUpIcon, CloseIcon } from '@/components/ui/icons';
 
 /** Where each category searches. */
 const SEARCH: Record<FavouriteCategory, string> = {
@@ -190,19 +191,19 @@ export function FavouritesEditor({ initial }: { initial: Favourites }) {
               <span className="flex shrink-0 items-center gap-1">
                 {[
                   {
-                    glyph: '↑',
+                    Glyph: ArrowUpIcon,
                     label: 'Move up',
                     disabled: index === 0,
                     onClick: () => move(index, -1),
                   },
                   {
-                    glyph: '↓',
+                    Glyph: ArrowDownIcon,
                     label: 'Move down',
                     disabled: index === items.length - 1,
                     onClick: () => move(index, 1),
                   },
                   {
-                    glyph: '✕',
+                    Glyph: CloseIcon,
                     label: 'Remove',
                     disabled: false,
                     onClick: () => save(items.filter((_, i) => i !== index)),
@@ -216,7 +217,7 @@ export function FavouritesEditor({ initial }: { initial: Favourites }) {
                     onClick={action.onClick}
                     className="grid size-8 place-items-center rounded-full text-sm text-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:opacity-30"
                   >
-                    {action.glyph}
+                    <action.Glyph className="size-4" />
                   </button>
                 ))}
               </span>

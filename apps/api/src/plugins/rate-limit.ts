@@ -15,7 +15,7 @@ export interface RateLimitOptions {
  * `config: { rateLimit: { max, timeWindow } }`.
  *
  * Phase 1 uses the in-memory store (correct for a single instance). Running
- * multiple API instances requires the Redis store — see plan.md Phase 18.
+ * multiple API instances requires the Redis store; see plan.md Phase 18.
  */
 async function rateLimitPlugin(app: FastifyInstance, options: RateLimitOptions) {
   await app.register(rateLimit, {
@@ -24,7 +24,7 @@ async function rateLimitPlugin(app: FastifyInstance, options: RateLimitOptions) 
     timeWindow: options.windowMs,
     // Keyed by client IP (runs before authentication, so floods are cut off
     // before any session lookup). Correct client IPs behind proxies depend on
-    // TRUST_PROXY and the client-IP settings — see ENVIRONMENT.md.
+    // TRUST_PROXY and the client-IP settings; see ENVIRONMENT.md.
     keyGenerator: (request) => (options.clientIp ? options.clientIp(request) : request.ip),
     errorResponseBuilder: (_request, context) => rateLimited(Math.ceil(context.ttl / 1000)),
   });

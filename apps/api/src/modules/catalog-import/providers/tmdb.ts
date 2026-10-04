@@ -342,13 +342,22 @@ export class TmdbProvider implements MediaProvider {
 
   constructor(private readonly http: ProviderHttpClient) {}
 
-  async search(kind: ImportableKind, query: string, limit: number): Promise<ProviderHit[]> {
+  async search(
+    kind: ImportableKind,
+    query: string,
+    limit: number,
+    options: { year?: number } = {},
+  ): Promise<ProviderHit[]> {
     if (kind !== 'film' && kind !== 'series') {
       throw new ProviderError(this.id, 'unsupported', `cannot search for ${kind}`);
     }
+    const params: Record<string, string> = { query, include_adult: 'false', page: '1' };
+    if (options.year !== undefined) {
+      params[kind === 'film' ? 'year' : 'first_air_date_year'] = String(options.year);
+    }
     const response = await this.http.getJson<TmdbSearchResponse>(
       kind === 'film' ? '/3/search/movie' : '/3/search/tv',
-      { query, include_adult: 'false', page: '1' },
+      params,
     );
     return normalizeTmdbSearch(kind, response, limit);
   }

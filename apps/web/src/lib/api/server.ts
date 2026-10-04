@@ -6,8 +6,8 @@ import { ApiError, readJson, toApiError } from './errors';
 
 /**
  * Server-side API calls from Server Components / route handlers. Forwards the
- * viewer's cookies, request id and client address so the API sees the same session
- * — and rate-limits the same client — as when the browser calls it directly.
+ * viewer's cookies, request id and client address, so the API sees the same session
+ * and rate-limits the same client as when the browser calls it directly.
  * (How the address is believed is `lib/api/edge.ts`.)
  */
 export async function apiServer<T>(path: string, init: RequestInit = {}): Promise<T> {

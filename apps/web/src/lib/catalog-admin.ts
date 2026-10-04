@@ -37,6 +37,7 @@ const ROWS: Array<{ key: keyof MergeCounts; label: string }> = [
   { key: 'backlogItems', label: 'Backlog entries' },
   { key: 'favourites', label: 'Favourites' },
   { key: 'reviews', label: 'Reviews' },
+  { key: 'discussions', label: 'Discussions' },
   { key: 'listItems', label: 'List entries' },
   { key: 'activities', label: 'Activity' },
   { key: 'credits', label: 'Credits' },

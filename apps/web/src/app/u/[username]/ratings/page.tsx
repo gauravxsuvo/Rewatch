@@ -6,7 +6,7 @@ import { MediaCard, MediaGrid } from '@/components/media/media-card';
 import { ProfileSubHeader } from '@/components/profile/profile-tabs';
 import { FilterChips, hrefWith } from '@/components/tracking/filter-chips';
 import { Stars } from '@/components/tracking/stars';
-import { HeartIcon } from '@/components/ui/icons';
+import { HeartIcon, NextArrow } from '@/components/ui/icons';
 import { apiServer } from '@/lib/api/server';
 import { orNotFound } from '@/lib/catalog';
 import { KIND_LABEL, profileHref } from '@/lib/media';
@@ -104,7 +104,7 @@ export default async function RatingsPage({
             href={hrefWith(base, { kind, sort: sortParam, cursor: page.nextCursor })}
             className="mt-10 inline-block text-sm font-medium text-muted hover:text-fg"
           >
-            More →
+            More <NextArrow />
           </Link>
         ) : null}
       </div>

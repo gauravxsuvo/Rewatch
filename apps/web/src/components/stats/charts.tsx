@@ -14,6 +14,7 @@ import {
   pointName,
 } from '@/lib/stats';
 import { histogramHeights } from '@/lib/tracking';
+import { StarGlyph } from '@/components/ui/icons';
 
 /** Columns over time (months of a year, or the years of all time). */
 export function BarChart({
@@ -112,7 +113,11 @@ export function RatingsChart({
             </div>
             <div aria-hidden className="mt-1.5 flex justify-between text-xs text-subtle">
               <span>½</span>
-              <span>★★★★★</span>
+              <span className="flex gap-px">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <StarGlyph key={n} className="size-3" />
+                ))}
+              </span>
             </div>
           </div>
         </div>
@@ -202,9 +207,7 @@ export function RankedList({
                   className="relative shrink-0 text-xs tabular-nums text-muted"
                   title={`Average rating, ${entry.ratedCount} rated`}
                 >
-                  <span aria-hidden className="text-star">
-                    ★
-                  </span>{' '}
+                  <StarGlyph className="inline-block size-3.5 align-[-0.1em] text-star" />{' '}
                   {formatAverage(entry.average)}
                   <span className="sr-only"> stars on average</span>
                 </span>

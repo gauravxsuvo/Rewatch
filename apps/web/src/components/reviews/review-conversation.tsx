@@ -11,6 +11,7 @@ import { reviewsApi } from './api';
 import { CommentThread } from './comment-thread';
 import { ReviewCard } from './review-card';
 import { ReviewEditor } from './review-editor';
+import { CommentsSkeleton } from '@/components/ui/page-skeletons';
 
 /**
  * The interactive part of a review's own page: the review, edit and delete for
@@ -102,14 +103,16 @@ export function ReviewConversation({
               onCountChange={(delta) => setCount((current) => Math.max(current + delta, 0))}
             />
           ) : (
-            <p
-              id="comments"
-              className="rounded-xl px-5 py-4 text-sm text-muted ring-1 ring-inset ring-line"
-            >
-              {revealed
-                ? 'Loading the conversation…'
-                : 'The conversation is hidden along with the review, because it may give things away. Show the review to read it.'}
-            </p>
+            <div id="comments">
+              {revealed ? (
+                <CommentsSkeleton />
+              ) : (
+                <p className="rounded-xl px-5 py-4 text-sm text-muted ring-1 ring-inset ring-line">
+                  The conversation is hidden along with the review, because it may give things away.
+                  Show the review to read it.
+                </p>
+              )}
+            </div>
           )}
         </div>
       )}

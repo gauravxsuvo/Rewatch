@@ -185,6 +185,80 @@ describe('describe', () => {
     });
   });
 
+  it('replies in a discussion are replies, not comments, and link to the discussion', () => {
+    const discussion = (author: UserSummary) => ({
+      id: 'd1',
+      title: 'Best scene?',
+      author,
+      about: { kind: 'media', media: film },
+    });
+    const on = (author: UserSummary) => ({ kind: 'discussion', discussion: discussion(author) });
+    expect(
+      describeNotification(
+        make({ type: 'comment', comment: { id: 'c1', excerpt: 'The finale', on: on(iAm) } }),
+        me,
+      ),
+    ).toEqual({
+      action: 'replied in your discussion',
+      subject: 'Best scene?',
+      excerpt: 'The finale',
+      href: '/discussions/d1#comment-c1',
+    });
+    expect(
+      describeNotification(
+        make({ type: 'reply', comment: { id: 'c2', excerpt: null, on: on(bob) } }),
+        me,
+      ),
+    ).toMatchObject({
+      action: 'replied to your reply in bob’s discussion',
+      subject: 'Best scene?',
+      href: '/discussions/d1#comment-c2',
+    });
+    expect(
+      describeNotification(
+        make({ type: 'comment_like', comment: { id: 'c3', excerpt: null, on: on(ann) } }),
+        me,
+      ).action,
+    ).toBe('liked your reply in Ann A.’s discussion');
+    expect(
+      describeNotification(
+        make({
+          type: 'mention',
+          in: { kind: 'comment', comment: { id: 'c4', excerpt: '@me', on: on(ann) } },
+        }),
+        me,
+      ).action,
+    ).toBe('mentioned you in a reply in Ann A.’s discussion');
+    expect(commentHref({ id: 'c9', excerpt: null, on: on(ann) } as never)).toBe(
+      '/discussions/d1#comment-c9',
+    );
+  });
+
+  it('mentions in the discussion itself', () => {
+    expect(
+      describeNotification(
+        make({
+          type: 'mention',
+          in: {
+            kind: 'discussion',
+            discussion: {
+              id: 'd2',
+              title: 'Thoughts?',
+              author: ann,
+              about: { kind: 'media', media: film },
+            },
+          },
+        }),
+        me,
+      ),
+    ).toEqual({
+      action: 'mentioned you in the discussion',
+      subject: 'Thoughts?',
+      excerpt: null,
+      href: '/discussions/d2',
+    });
+  });
+
   it('activity likes say what it was and go to your activity', () => {
     const like = (verb: string, media: unknown = film) =>
       describeNotification(make({ type: 'activity_like', activity: { id: 'a', verb, media } }), me);

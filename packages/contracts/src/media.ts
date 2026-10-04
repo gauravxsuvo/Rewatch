@@ -95,7 +95,7 @@ export const slugSchema = z
 
 /**
  * Where a media item lives on the web: its slugged ancestor (or itself) plus the
- * child positions below it — `{ kind: 'series', slug: 'severance', path: [1, 2] }`
+ * child positions below it: `{ kind: 'series', slug: 'severance', path: [1, 2] }`
  * is season 1, episode 2. Clients build URLs from this; the API never emits URLs.
  */
 export const mediaAddressSchema = z.object({

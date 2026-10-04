@@ -30,6 +30,8 @@ const nextConfig: NextConfig = {
   transpilePackages: ['@rewatch/contracts'],
   // Shown in the footer; the version this build was cut as.
   env: { NEXT_PUBLIC_APP_VERSION: version },
+  // Development only: the route badge would sit on top of the side navigation's More button.
+  devIndicators: { position: 'bottom-right' },
   images: {
     // Artwork from catalog providers (TMDB, AniList, Cover Art Archive → archive.org).
     remotePatterns: [
@@ -47,7 +49,7 @@ const nextConfig: NextConfig = {
       { source: '/@:username', destination: '/u/:username' },
       {
         source:
-          '/@:username/:section(followers|following|diary|ratings|backlog|reviews|lists|activity|stats)',
+          '/@:username/:section(followers|following|diary|ratings|backlog|reviews|lists|activity|stats|taste|match)',
         destination: '/u/:username/:section',
       },
       { source: '/@:username/review/:id', destination: '/u/:username/review/:id' },

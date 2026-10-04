@@ -2,6 +2,7 @@ import {
   CATALOG_REQUESTS_OPEN_MAX,
   CATALOG_REQUESTS_PER_HOUR,
   CatalogRequestErrorCode,
+  IMPORTABLE_KINDS,
   type CatalogImportBody,
   type CatalogLookup,
   type CatalogProvider,
@@ -20,7 +21,7 @@ import { createProviderLookup } from './lookup';
 import { FixtureProvider } from './providers/fixture';
 import type { ProviderRegistry } from './registry';
 import { catalogImportRepository, type RequestRow } from './repository';
-import { ProviderError } from './types';
+import { ProviderError, type ProviderHit } from './types';
 
 /** Works are re-fetched from their providers this often. */
 export const REFRESH_AFTER_DAYS = 30;
@@ -124,11 +125,40 @@ export function createCatalogImportService({
     importFromProvider,
 
     /**
+     * What the film database has under a name, for matching an import to works (a year narrows
+     * it where the provider can). Empty when no provider that knows films is switched on; a
+     * provider that is down throws, so the caller can try again later.
+     */
+    async findFilms(
+      name: string,
+      year?: number,
+    ): Promise<Array<ProviderHit & { provider: CatalogProvider }>> {
+      for (const id of ['tmdb', 'fixture'] as const) {
+        const source = providers.get(id);
+        if (!source?.kinds.includes('film')) continue;
+        const hits = await source.search(
+          'film',
+          name,
+          10,
+          year === undefined ? undefined : { year },
+        );
+        return hits.map((hit) => ({ ...hit, provider: id }));
+      }
+      return [];
+    },
+
+    /**
      * What the enabled providers have under a name, with the works that are already
      * in the catalog marked by their address.
      */
-    async lookup(query: { q: string; kind: ImportableKind }): Promise<CatalogLookup> {
-      const { hits, unavailable } = await lookup(query.kind, query.q);
+    async lookup(query: { q: string; kind: ImportableKind | 'all' }): Promise<CatalogLookup> {
+      const kinds = query.kind === 'all' ? IMPORTABLE_KINDS : [query.kind];
+      const results = await Promise.all(kinds.map((kind) => lookup(kind, query.q)));
+      // With every kind at once each keeps its best few, so the answer stays short.
+      const hits = results.flatMap((result) =>
+        kinds.length > 1 ? result.hits.slice(0, 8) : result.hits,
+      );
+      const unavailable = [...new Set(results.flatMap((result) => result.unavailable))];
       const refs = hits.map((hit) => ({
         namespace: providerNamespace(hit.provider, hit.kind),
         id: hit.externalId,
