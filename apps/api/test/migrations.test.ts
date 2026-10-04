@@ -40,9 +40,25 @@ describe('migrations', () => {
     );
   });
 
-  it('provide native uuidv7() (PostgreSQL 18+)', async () => {
+  it('provide uuidv7() (built in on PostgreSQL 18, supplied by the baseline before that)', async () => {
     const { rows } = await client.query<{ id: string }>('SELECT uuidv7()::text AS id');
-    expect(rows[0]!.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-/);
+    // Version 7, RFC 4122 variant.
+    expect(rows[0]!.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-/);
+  });
+
+  it('make uuidv7() ids sort by when they were made, and never repeat', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      const { rows } = await client.query<{ id: string }>('SELECT uuidv7()::text AS id');
+      ids.push(rows[0]!.id);
+      await new Promise((resolve) => setTimeout(resolve, 4)); // a millisecond is the clock's grain
+    }
+    expect([...ids].sort()).toEqual(ids);
+    expect(new Set(ids).size).toBe(ids.length);
+    const { rows } = await client.query<{ n: string }>(
+      'SELECT count(DISTINCT uuidv7())::text AS n FROM generate_series(1, 2000)',
+    );
+    expect(Number(rows[0]!.n)).toBe(2000);
   });
 
   it('install set_updated_at() which bumps updated_at on update', async () => {

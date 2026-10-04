@@ -14,7 +14,7 @@ Portways dashboard. Variables are explained in [ENVIRONMENT.md](ENVIRONMENT.md).
                        api.rewatch.cc         api   (Fastify + the background worker)
                                   │                                  project "rewatch-api"
                        ┌──────────┴──────────┐
-                  PostgreSQL 18 add-on     S3 storage add-on (uploads)
+                  PostgreSQL add-on (16+)     S3 storage add-on (uploads)
 ```
 
 - **Two projects, one repository.** Portways builds one directory per project, so the web app
@@ -42,9 +42,10 @@ Portways dashboard. Variables are explained in [ENVIRONMENT.md](ENVIRONMENT.md).
 
 ## 1. The database
 
-Portways → **Databases → New → PostgreSQL**, and choose **version 18**. Rewatch needs 18: it uses
-the native `uuidv7()` and the first migration refuses an older server. (Extensions `citext`,
-`pg_trgm` and `unaccent` are created by the migrations; they ship with standard PostgreSQL.)
+Portways → **Databases → New → PostgreSQL**. Rewatch runs on **PostgreSQL 16 or newer** (it is
+developed on 18, tested on 16 and 18 in CI, and the first migration refuses anything older). Take the
+newest version the platform offers. (Extensions `citext`, `pg_trgm` and `unaccent` are created by
+the migrations; they ship with standard PostgreSQL.)
 
 Leave **PgBouncer off**: the job queue and the migration lock use session-level locks, which a
 transaction pooler breaks. The whole site opens about 25 connections, far below the limit.
@@ -201,16 +202,17 @@ Uploaded images (avatars and banners) are the only files; everything else is in 
 
 ## When something is wrong
 
-| You see                                              | It is                                                                                                                                       |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| The API container stops with `Invalid configuration` | The log lists every bad variable. Fix them and redeploy.                                                                                    |
-| `Uploads must survive a redeploy`                    | The S3 add-on is not linked to the API project (or set `STORAGE_DRIVER=local` knowing uploads are lost on every deploy).                    |
-| Web pages say _That didn't load_                     | The web server cannot reach the API: check `API_INTERNAL_URL`, that the API is running, and that Cloudflare is not challenging `api.` (§5). |
-| Sign-in works but you are signed out on reload       | `WEB_ORIGINS` / `PUBLIC_WEB_URL` / `NEXT_PUBLIC_SITE_URL` are not exactly `https://rewatch.cc`.                                             |
-| Every visitor gets "too many requests"               | Visitors are counted as one address: `PROXY_SECRET` differs between the projects, or `CLIENT_IP_HEADER` is not set on both.                 |
-| No verification email                                | Check the API log for the SMTP error; Zoho needs the app password and the right data-centre host (`smtp.zoho.in` for India).                |
-| Avatars vanish after a deploy                        | Storage is local disk; link the S3 add-on.                                                                                                  |
-| Explore is empty                                     | Normal at first: it ranks what people do. Browse and search show everything.                                                                |
+| You see                                                     | It is                                                                                                                                       |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Migration failed: Rewatch requires PostgreSQL 16 or newer` | The database add-on is older than 16; create a newer one and link it.                                                                       |
+| The API container stops with `Invalid configuration`        | The log lists every bad variable. Fix them and redeploy.                                                                                    |
+| `Uploads must survive a redeploy`                           | The S3 add-on is not linked to the API project (or set `STORAGE_DRIVER=local` knowing uploads are lost on every deploy).                    |
+| Web pages say _That didn't load_                            | The web server cannot reach the API: check `API_INTERNAL_URL`, that the API is running, and that Cloudflare is not challenging `api.` (§5). |
+| Sign-in works but you are signed out on reload              | `WEB_ORIGINS` / `PUBLIC_WEB_URL` / `NEXT_PUBLIC_SITE_URL` are not exactly `https://rewatch.cc`.                                             |
+| Every visitor gets "too many requests"                      | Visitors are counted as one address: `PROXY_SECRET` differs between the projects, or `CLIENT_IP_HEADER` is not set on both.                 |
+| No verification email                                       | Check the API log for the SMTP error; Zoho needs the app password and the right data-centre host (`smtp.zoho.in` for India).                |
+| Avatars vanish after a deploy                               | Storage is local disk; link the S3 add-on.                                                                                                  |
+| Explore is empty                                            | Normal at first: it ranks what people do. Browse and search show everything.                                                                |
 
 ## Trying the production images on your computer
 

@@ -1,6 +1,6 @@
 # Rewatch — Database Design
 
-PostgreSQL 18 is the system of record. This document is the target schema; each table is tagged with the phase that introduces it. Status column: ✅ implemented · ⏳ designed.
+PostgreSQL is the system of record (16 or newer; developed and tested on 18, and on 16 in CI). This document is the target schema; each table is tagged with the phase that introduces it. Status column: ✅ implemented · ⏳ designed.
 
 The implemented source of truth is `apps/api/src/db/schema/*.ts` (Drizzle) and the SQL migrations in `apps/api/drizzle/`. This document explains _why_.
 
@@ -24,7 +24,7 @@ The implemented source of truth is `apps/api/src/db/schema/*.ts` (Drizzle) and t
 
 ### Extensions
 
-`citext` (case-insensitive emails), `pg_trgm` (fuzzy search), `unaccent` (accent-insensitive search). `uuidv7()` is built into PG18.
+`citext` (case-insensitive emails), `pg_trgm` (fuzzy search), `unaccent` (accent-insensitive search). `uuidv7()` is built into PG18; the baseline migration creates an equivalent on older servers.
 
 ### Shared functions ✅ (Phase 1)
 

@@ -13,7 +13,8 @@ name: rewatch-smoke
 
 services:
   postgres:
-    image: postgres:18-alpine
+    # The version Portways offers; the code runs on 16 and newer.
+    image: postgres:16-alpine
     environment:
       POSTGRES_USER: rewatch
       POSTGRES_PASSWORD: smoke

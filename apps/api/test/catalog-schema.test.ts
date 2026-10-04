@@ -171,9 +171,9 @@ describe('media constraints', () => {
   it('protects parents from deletion while they have children', async () => {
     const album = await insertMedia({ kind: 'album', slug: slug('album') });
     await insertMedia({ kind: 'track', parentId: album, position: 1, slug: slug('t') });
-    expect(await rejection(sql('DELETE FROM media WHERE id = $1', [album]))).toMatchObject({
-      code: '23001', // restrict_violation (ON DELETE RESTRICT)
-    });
+    const error = await rejection(sql('DELETE FROM media WHERE id = $1', [album]));
+    // ON DELETE RESTRICT: PostgreSQL 18 reports restrict_violation, earlier versions foreign_key_violation.
+    expect(['23001', '23503']).toContain((error as { code?: string }).code);
   });
 
   it('maintains an accent-insensitive search vector', async () => {

@@ -13,7 +13,7 @@ Running and releasing: [DEPLOY.md](DEPLOY.md) · [CONTRIBUTING.md](CONTRIBUTING.
 
 ## Stack
 
-TypeScript monorepo · Fastify 5 API · PostgreSQL 18 + Drizzle · Next.js 16 web · Zod contracts shared by both · Vitest.
+TypeScript monorepo · Fastify 5 API · PostgreSQL (16+, developed on 18) + Drizzle · Next.js 16 web · Zod contracts shared by both · Vitest.
 
 ```
 apps/api            REST API (/v1) + background worker (src/worker.ts)
