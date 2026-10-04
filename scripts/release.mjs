@@ -124,8 +124,9 @@ export function setLink(changelog, version, previousTag) {
 
 // ── Doing it ─────────────────────────────────────────────────────────────────
 
+// With stdio 'inherit' nothing is captured and execFileSync returns null.
 const run = (command, args, options = {}) =>
-  execFileSync(command, args, { cwd: root, encoding: 'utf8', ...options }).trim();
+  (execFileSync(command, args, { cwd: root, encoding: 'utf8', ...options }) ?? '').trim();
 const git = (...args) => run('git', args);
 
 function previousTag() {
