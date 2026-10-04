@@ -6,6 +6,13 @@ All notable changes to Rewatch are written down here, newest first. The format f
 the last one, and a change that breaks something the first. How a release is cut is in
 [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
+## [1.0.2] - 2026-10-04
+
+### Fixed
+
+- **api:** a feed only ever probes the people the viewer follows (#10) ([901c2a9](https://github.com/gauravxsuvo/Rewatch/commit/901c2a990bfa8ee89a5ab0ecc47fa8b90d412c1a))
+- **api:** say why email does not arrive, forgive pasted quotes, and quiet the health checks (#9) ([a3d3e73](https://github.com/gauravxsuvo/Rewatch/commit/a3d3e7336194314ffbb3b1025bf62229a7ac212c))
+
 ## [1.0.1] - 2026-10-04
 
 ### Fixed
@@ -54,5 +61,6 @@ music, and to find the people who share it.
 - Rate limits are kept in memory, so the API runs as one instance for now.
 - Sign-in is by email and password only; there is no data export yet (write to support).
 
+[1.0.2]: https://github.com/gauravxsuvo/Rewatch/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/gauravxsuvo/Rewatch/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/gauravxsuvo/Rewatch/releases/tag/v1.0.0
