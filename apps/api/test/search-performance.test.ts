@@ -22,7 +22,8 @@ const WORKS = 60_000;
 const USERS = 25_000;
 const LISTS = 8_000;
 const REVIEWS = 30_000;
-const BUDGET_MS = 250;
+/** Time budgets are for a developer's machine; a shared CI runner sets PERF_SLACK to allow for being slower. */
+const BUDGET_MS = 250 * Number(process.env.PERF_SLACK ?? 1);
 
 type PlanNode = {
   'Node Type': string;

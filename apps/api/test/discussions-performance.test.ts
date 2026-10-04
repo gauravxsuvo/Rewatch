@@ -281,13 +281,18 @@ describe('discussions at volume', () => {
     for (const ms of [read, replies, list]) expect(ms).toBeLessThan(400 * slack);
   });
 
-  it('recounts everything at night in seconds, and finds nothing wrong', async () => {
-    const started = performance.now();
-    const result = await ctx().app.services.discussions.maintain();
-    const seconds = (performance.now() - started) / 1000;
-    expect(seconds).toBeLessThan(12 * slack);
-    // The seed wrote arbitrary counters: the recount fixes them, and a second one finds nothing.
-    expect(result.repaired).toBeGreaterThan(0);
-    expect((await ctx().app.services.discussions.maintain()).repaired).toBe(0);
-  });
+  // Its own budget is 12 s (times the slack); the test's cutoff has to leave room for the second pass.
+  it(
+    'recounts everything at night in seconds, and finds nothing wrong',
+    { timeout: (12 * slack + 20) * 1000 },
+    async () => {
+      const started = performance.now();
+      const result = await ctx().app.services.discussions.maintain();
+      const seconds = (performance.now() - started) / 1000;
+      expect(seconds).toBeLessThan(12 * slack);
+      // The seed wrote arbitrary counters: the recount fixes them, and a second one finds nothing.
+      expect(result.repaired).toBeGreaterThan(0);
+      expect((await ctx().app.services.discussions.maintain()).repaired).toBe(0);
+    },
+  );
 });
