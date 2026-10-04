@@ -25,6 +25,8 @@ const as = clientFor(ctx);
 const sql = sqlFor(ctx);
 const works = worksFor(ctx);
 const statistics = () => ctx().app.services.statistics;
+/** Time budgets are for a developer's machine; a shared CI runner sets PERF_SLACK to allow for being slower. */
+const SLACK = Number(process.env.PERF_SLACK ?? 1);
 const show = (message: string) => {
   if (process.env.SHOW_PLANS) console.log(message);
 };
@@ -144,6 +146,8 @@ beforeAll(async () => {
      SELECT $1::uuid, f.id, 'a' || f.n FROM perf_films f WHERE f.n > $2::int`,
     [heavy.id, FILMS],
   );
+  // Plans are only meaningful against current statistics, and raw seeding does not wait for autovacuum.
+  await sql('ANALYZE');
   // As accounts looked before Phase 12: rows written outside the tracker, no baseline.
   await sql('UPDATE user_stats SET stats_checked_at = NULL WHERE user_id = $1', [heavy.id]);
   spare = (
@@ -168,6 +172,9 @@ async function explain(run: (db: DbExecutor) => Promise<unknown>) {
   const client = await ctx().database.pool.connect();
   try {
     await client.query('BEGIN');
+    // These tables hold a few hundred rows here, which a planner may rightly read whole; what is
+    // asserted is that each read has a key range to use, so scanning is ruled out.
+    await client.query('SET LOCAL enable_seqscan = off');
     const capture = {
       execute: async (query: SQL) => {
         const { sql: text, params } = dialect.sqlToQuery(query);
@@ -231,7 +238,7 @@ describe('a heavy history', () => {
     );
     expect(value.hadBaseline).toBe(false);
     expect(rows!.features).toBeGreaterThan(15_000);
-    expect(ms).toBeLessThan(15_000);
+    expect(ms).toBeLessThan(15_000 * SLACK);
     expect(await statistics().verify(heavy.id)).toBe(0);
     const again = await timed(() => statistics().recompute(heavy.id));
     show(`full rebuild, nothing changed: ${again.ms.toFixed(0)} ms`);
@@ -239,6 +246,7 @@ describe('a heavy history', () => {
   });
 
   it('reads the page from a few range scans, in milliseconds', async () => {
+    await sql('ANALYZE'); // the rebuild above just filled the statistics tables
     const queries = [
       '',
       '?period=2024',
@@ -255,7 +263,7 @@ describe('a heavy history', () => {
         times.push(res.ms);
       }
       show(`GET stats${query || ' (all)'}: median ${median(times).toFixed(1)} ms`);
-      expect(median(times)).toBeLessThan(150);
+      expect(median(times)).toBeLessThan(150 * SLACK);
       if (query === '') {
         expect(page!.overview.works).toBeGreaterThan(4_000);
         expect(page!.top.directors).toHaveLength(10);
@@ -308,7 +316,7 @@ describe('a heavy history', () => {
       for (const node of nodes) {
         expect(node['Node Type'], `${name} scans ${relation}`).not.toBe('Seq Scan');
       }
-      expect(plan['Execution Time'], name).toBeLessThan(80);
+      expect(plan['Execution Time'], name).toBeLessThan(80 * SLACK);
     }
   });
 
@@ -334,7 +342,7 @@ describe('a heavy history', () => {
       }
       const total = plans.reduce((sum, plan) => sum + plan['Execution Time'], 0);
       show(`${name}: statements of a full contribution take ${total.toFixed(1)} ms in all`);
-      expect(total, name).toBeLessThan(name === 'heavy person' ? 1_500 : 50);
+      expect(total, name).toBeLessThan((name === 'heavy person' ? 1_500 : 50) * SLACK);
     }
   });
 
@@ -364,7 +372,7 @@ describe('a heavy history', () => {
     const [lightMedian, heavyMedian] = [median(lightTimes), median(heavyTimes)];
     show(`log: light ${lightMedian.toFixed(1)} ms, heavy ${heavyMedian.toFixed(1)} ms`);
     // Same order of cost whatever the history (a log has a dozen statements of its own).
-    expect(heavyMedian).toBeLessThan(Math.max(lightMedian * 3, 150));
+    expect(heavyMedian).toBeLessThan(Math.max(lightMedian * 3, 150 * SLACK));
     expect(await statistics().verify(heavy.id)).toBe(0);
     expect(await statistics().verify(light.id)).toBe(0);
   });
@@ -387,7 +395,7 @@ describe('a heavy history', () => {
     show(
       `tracking writes: median ${median(times).toFixed(1)} ms, max ${Math.max(...times).toFixed(0)} ms`,
     );
-    expect(median(times)).toBeLessThan(100);
+    expect(median(times)).toBeLessThan(100 * SLACK);
     expect(await statistics().verify(heavy.id)).toBe(0);
   });
 
@@ -398,12 +406,12 @@ describe('a heavy history', () => {
     );
     expect(complete.value.statusCode, complete.value.body).toBe(200);
     show(`complete a 60-episode series: ${complete.ms.toFixed(0)} ms`);
-    expect(complete.ms).toBeLessThan(3_000);
+    expect(complete.ms).toBeLessThan(3_000 * SLACK);
     expect(await statistics().verify(heavy.id)).toBe(0);
     const clear = await timed(() => as(heavy).put(`/v1/me/media/${long.series}`, { status: null }));
     expect(clear.value.statusCode, clear.value.body).toBe(200);
     show(`clear it: ${clear.ms.toFixed(0)} ms`);
-    expect(clear.ms).toBeLessThan(3_000);
+    expect(clear.ms).toBeLessThan(3_000 * SLACK);
     expect(await statistics().verify(heavy.id)).toBe(0);
   });
 });
@@ -445,7 +453,7 @@ describe('many people', () => {
     // About 15 ms of this is the work; the rest is Docker Desktop on Windows, where the second large
     // message on a TCP connection waits ~42 ms for a delayed ACK (each first-time rebuild sends a few
     // kilobytes of rows). The bound still catches a cost that follows the size of the catalog.
-    expect(ms / PEOPLE).toBeLessThan(150);
+    expect(ms / PEOPLE).toBeLessThan(150 * SLACK);
 
     // A second pass finds nothing wrong anywhere.
     const second = await timed(() => statistics().reconcile({ limit: PEOPLE }));

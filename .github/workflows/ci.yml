@@ -33,6 +33,8 @@ jobs:
           --health-retries 20
     env:
       TEST_DATABASE_ADMIN_URL: postgres://rewatch:rewatch@localhost:5432/postgres
+      # The volume tests' time budgets are for a developer's machine; a shared runner is slower.
+      PERF_SLACK: '3'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
