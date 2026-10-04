@@ -1,5 +1,6 @@
 import 'server-only';
 import { cookies, headers } from 'next/headers';
+import { APP_VERSION } from '@/lib/site';
 import { addressHeaders, apiBaseUrl } from './edge';
 import { ApiError, readJson, toApiError } from './errors';
 
@@ -20,6 +21,8 @@ export async function apiServer<T>(path: string, init: RequestInit = {}): Promis
       ...init,
       headers: {
         accept: 'application/json',
+        // Say who is calling: a bare "node" is what bot filters at the edge look for.
+        'user-agent': `Rewatch-Web/${APP_VERSION} (+https://rewatch.cc)`,
         ...(cookieHeader ? { cookie: cookieHeader } : {}),
         ...(requestId ? { 'x-request-id': requestId } : {}),
         ...addressHeaders(incoming),
