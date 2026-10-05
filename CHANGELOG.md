@@ -6,6 +6,31 @@ All notable changes to Rewatch are written down here, newest first. The format f
 the last one, and a change that breaks something the first. How a release is cut is in
 [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
+## [1.2.1] - 2026-10-05
+
+Opening Rewatch from a link in Instagram or WhatsApp now works for signing up and logging in,
+and profile pictures and banners can come from a CDN.
+
+### Fixed
+
+- **A link opened over plain `http://` no longer breaks sign-up.** A link typed without
+  `https://` opened the site as an insecure page, and signing up or logging in from it said
+  "Request origin not allowed". Such a link now goes to the https site, and if a page is ever
+  opened some other way the message says to open https://rewatch.cc instead of repeating the
+  API's wording.
+
+### Added
+
+- **Uploads can be served from a CDN.** Set `S3_CDN_URL` and profile pictures and banners are
+  kept in the folder the CDN serves (`S3_CDN_KEY_PREFIX`, default `public/`) and linked on its
+  address, which takes that load off the API. Nothing changes until it is set, links made before
+  keep working, and a preview deployment ignores it. The steps, in order, are in DEPLOY.md.
+
+### Changed
+
+- **Uploaded pictures are cached for a day, not a year,** so a picture that was deleted cannot
+  be served from a cache for long. A replaced picture is a new address and never shows stale.
+
 ## [1.2.0] - 2026-10-05
 
 Profiles and reviews travel: share them as pictures for Stories and Status, and links to

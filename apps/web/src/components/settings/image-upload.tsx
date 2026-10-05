@@ -23,7 +23,7 @@ export function ImageUpload({
   fallback,
 }: {
   purpose: ImagePurpose;
-  /** Current image path on the API (`/v1/files/…`). */
+  /** Current image: a path on the API (`/v1/files/…`) or its full address on the CDN. */
   current: string | null;
   /** Initials shown when there is no avatar. */
   fallback: string;

@@ -2,7 +2,7 @@ import type { AppConfig } from './config/env';
 import type { Database } from './db/client';
 import { JobName, type JobHandlers, type JobQueue } from './jobs/types';
 import type { EmailSender } from './lib/email/sender';
-import type { ObjectStorage } from './lib/storage';
+import { publicFileBase, setPublicFileBase, type ObjectStorage } from './lib/storage';
 import { createObjectStorage } from './lib/storage-s3';
 import { createActivityService } from './modules/activity/service';
 import { createAuthMailer } from './modules/auth/mailer';
@@ -50,6 +50,8 @@ export interface ServiceDeps {
  * Modules call each other only through these services.
  */
 export function createServices(deps: ServiceDeps) {
+  // Every process that builds links to uploads (the API, the worker) agrees on where they live.
+  setPublicFileBase(publicFileBase(deps.config.storage));
   const media = createMediaService({ db: deps.db });
   const people = createPeopleService({ db: deps.db, media });
   const social = createSocialService({ db: deps.db });

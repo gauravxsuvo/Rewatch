@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { CreateBucketCommand, HeadBucketCommand, S3Client } from '@aws-sdk/client-s3';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { S3Storage, createObjectStorage } from '../src/lib/storage-s3';
-import { LocalDiskStorage, newStorageKey } from '../src/lib/storage';
+import {
+  LocalDiskStorage,
+  fileUrl,
+  newStorageKey,
+  publicFileBase,
+  setPublicFileBase,
+} from '../src/lib/storage';
 
 /**
  * Runs against a real S3-compatible server when one is given, e.g. MinIO:
@@ -32,6 +38,7 @@ describe('createObjectStorage', () => {
         secretAccessKey: 's',
         forcePathStyle: true,
         prefix: '',
+        publicBaseUrl: null,
       }),
     ).toBeInstanceOf(S3Storage);
   });
@@ -46,12 +53,46 @@ describe('createObjectStorage', () => {
       secretAccessKey: 's',
       forcePathStyle: true,
       prefix: '',
+      publicBaseUrl: null,
     });
     await expect(storage.get('../../etc/passwd')).rejects.toThrow(/Invalid storage key/);
     await expect(storage.put('avatars/x.webp', Buffer.from('x'), 'image/webp')).rejects.toThrow(
       /Invalid storage key/,
     );
     await expect(storage.delete('avatars/../x.webp')).rejects.toThrow(/Invalid storage key/);
+  });
+});
+
+describe('where a stored file is fetched from', () => {
+  const s3 = {
+    driver: 's3' as const,
+    endpoint: 'http://localhost:9',
+    region: 'auto',
+    bucket: 'b',
+    accessKeyId: 'k',
+    secretAccessKey: 's',
+    forcePathStyle: true,
+    prefix: 'public/',
+  };
+  const key = 'avatars/00000000-0000-4000-8000-000000000000.webp';
+
+  afterEach(() => setPublicFileBase(null));
+
+  it('is a path on the API origin without a CDN', () => {
+    expect(fileUrl(key)).toBe(`/v1/files/${key}`);
+    expect(fileUrl(null)).toBeNull();
+    expect(fileUrl(undefined)).toBeNull();
+  });
+
+  it('is a link on the CDN once there is one, and the key alone (not the folder) is in it', () => {
+    setPublicFileBase(publicFileBase({ ...s3, publicBaseUrl: 'https://cdn.example.com' }));
+    expect(fileUrl(key)).toBe(`https://cdn.example.com/${key}`);
+    expect(fileUrl(null)).toBeNull();
+  });
+
+  it('only S3 storage can have a CDN', () => {
+    expect(publicFileBase({ driver: 'local', dir: '.data/x' })).toBeNull();
+    expect(publicFileBase({ ...s3, publicBaseUrl: null })).toBeNull();
   });
 });
 
@@ -65,6 +106,7 @@ describe.skipIf(!endpoint)('S3Storage against a real server', () => {
     secretAccessKey,
     forcePathStyle: true,
     prefix: '',
+    publicBaseUrl: null,
   };
 
   beforeAll(async () => {

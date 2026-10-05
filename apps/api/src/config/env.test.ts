@@ -105,6 +105,7 @@ describe('loadConfig', () => {
         secretAccessKey: 'secret',
         forcePathStyle: true,
         prefix: '',
+        publicBaseUrl: null,
       });
       const internal = loadConfig({
         ...base,
@@ -117,7 +118,50 @@ describe('loadConfig', () => {
         endpoint: 'http://storage:9000',
         forcePathStyle: false,
         prefix: 'preview/pr-4/',
+        publicBaseUrl: null,
       });
+    });
+
+    it('keep files under public/ and link to the CDN when one is set', () => {
+      expect(
+        loadConfig({ ...base, ...bucket, S3_CDN_URL: 'https://cdn.example.com/' }).storage,
+      ).toMatchObject({ prefix: 'public/', publicBaseUrl: 'https://cdn.example.com' });
+    });
+
+    it('take the CDN folder from S3_CDN_KEY_PREFIX, with or without slashes', () => {
+      const cdn = { ...base, ...bucket, S3_CDN_URL: 'https://cdn.example.com' };
+      for (const folder of ['images', '/images', 'images/', '/images/']) {
+        expect(loadConfig({ ...cdn, S3_CDN_KEY_PREFIX: folder }).storage).toMatchObject({
+          prefix: 'images/',
+        });
+      }
+      expect(loadConfig({ ...cdn, S3_CDN_KEY_PREFIX: '' }).storage).toMatchObject({
+        prefix: 'public/',
+      });
+    });
+
+    it('serve an isolated scope through the API: its files are not under the CDN folder', () => {
+      expect(
+        loadConfig({
+          ...base,
+          ...bucket,
+          S3_PREFIX: 'preview/pr-4',
+          S3_CDN_URL: 'https://cdn.example.com',
+        }).storage,
+      ).toMatchObject({ prefix: 'preview/pr-4/', publicBaseUrl: null });
+    });
+
+    it('treat a blank CDN address as none, and refuse one that is not https or has no bucket', () => {
+      expect(loadConfig({ ...base, ...bucket, S3_CDN_URL: '  ' }).storage).toMatchObject({
+        prefix: '',
+        publicBaseUrl: null,
+      });
+      expect(() =>
+        loadConfig({ ...base, ...bucket, S3_CDN_URL: 'http://cdn.example.com' }),
+      ).toThrow(/S3_CDN_URL/);
+      expect(() => loadConfig({ ...base, S3_CDN_URL: 'https://cdn.example.com' })).toThrow(
+        /S3_CDN_URL: Needs S3 storage/,
+      );
     });
 
     it('name every missing S3 variable', () => {

@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { NextConfig } from 'next';
 
+type Redirect = Awaited<ReturnType<NonNullable<NextConfig['redirects']>>>[number];
+
 const isProduction = process.env.NODE_ENV === 'production';
 const siteUrl = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000');
 const { version } = JSON.parse(readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')) as {
@@ -18,6 +20,45 @@ const securityHeaders = [
     ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }]
     : []),
 ];
+
+/**
+ * A page opened over plain HTTP goes to the same page on https. The API takes a sign-up or a
+ * login only from the https origin, so a page left on HTTP can be read but never used (a link
+ * typed without `https://` opens that way in Instagram and WhatsApp). Cloudflare's "Always Use
+ * HTTPS" does this before a request reaches us; this is the second line.
+ *
+ * It is a redirect rule, not code in `proxy.ts`, so the router answers it without running
+ * anything on the pages that matter. Only the edge's own `CF-Visitor` header is read: an
+ * `X-Forwarded-Proto` that a hop in front of us rewrote could turn this into a loop. The
+ * address is the configured site, never the Host header the visitor sent.
+ */
+export function httpsRedirects(site: URL): Redirect[] {
+  if (site.protocol !== 'https:') return [];
+  return [
+    {
+      source: '/:path*',
+      has: [{ type: 'header', key: 'cf-visitor', value: HTTP_VISITOR }],
+      destination: `${site.origin}/:path*`,
+      permanent: true,
+    },
+  ];
+}
+
+/** `CF-Visitor: {"scheme":"http"}`: the visitor reached the edge over plain HTTP. */
+export const HTTP_VISITOR = '.*"scheme":"http".*';
+
+/** One canonical host: the www form of the site's address goes to the plain one. */
+export function canonicalHostRedirects(site: URL): Redirect[] {
+  if (site.hostname.startsWith('www.')) return [];
+  return [
+    {
+      source: '/:path*',
+      has: [{ type: 'host', value: `www.${site.hostname}` }],
+      destination: `${site.origin}/:path*`,
+      permanent: true,
+    },
+  ];
+}
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -62,16 +103,8 @@ const nextConfig: NextConfig = {
     ];
   },
   async redirects() {
-    // One canonical host: the www form of the site's address goes to the plain one.
-    if (!isProduction || siteUrl.hostname.startsWith('www.')) return [];
-    return [
-      {
-        source: '/:path*',
-        has: [{ type: 'host', value: `www.${siteUrl.hostname}` }],
-        destination: `${siteUrl.origin}/:path*`,
-        permanent: true,
-      },
-    ];
+    if (!isProduction) return [];
+    return [...httpsRedirects(siteUrl), ...canonicalHostRedirects(siteUrl)];
   },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];

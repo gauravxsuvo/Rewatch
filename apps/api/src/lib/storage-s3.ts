@@ -7,14 +7,20 @@ import {
   S3ServiceException,
 } from '@aws-sdk/client-s3';
 import type { StorageConfig } from '../config/env';
-import { LocalDiskStorage, STORAGE_KEY_PATTERN, type ObjectStorage } from './storage';
+import {
+  LocalDiskStorage,
+  STORAGE_KEY_PATTERN,
+  UPLOAD_CACHE_CONTROL,
+  type ObjectStorage,
+} from './storage';
 
 type S3Config = Extract<StorageConfig, { driver: 's3' }>;
 
 /**
  * Uploads in an S3-compatible bucket (MinIO on Portways, R2, S3). The API reads and
- * writes through its own credentials and serves the bytes itself (`GET /v1/files/*`),
- * so the bucket stays private and nothing about it reaches a browser.
+ * writes through its own credentials. Without a CDN it serves the bytes itself
+ * (`GET /v1/files/*`), so the bucket stays private; with one (`S3_CDN_URL`) the files live
+ * under the folder the CDN serves and browsers fetch them from the CDN's address.
  */
 export class S3Storage implements ObjectStorage {
   private readonly client: S3Client;
@@ -48,7 +54,7 @@ export class S3Storage implements ObjectStorage {
         Key: this.objectKey(key),
         Body: body,
         ContentType: contentType,
-        CacheControl: 'public, max-age=31536000, immutable',
+        CacheControl: UPLOAD_CACHE_CONTROL,
       }),
     );
   }

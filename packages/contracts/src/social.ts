@@ -78,7 +78,7 @@ export const userSummarySchema = z.object({
   id: z.uuid(),
   username: z.string(),
   displayName: z.string().nullable(),
-  /** Path on the API origin (`/v1/files/…`), or null. */
+  /** A path on the API origin (`/v1/files/…`) or the full address of the file on the CDN, or null. */
   avatarUrl: z.string().nullable(),
 });
 
