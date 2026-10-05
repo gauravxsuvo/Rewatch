@@ -211,6 +211,7 @@ music, and to find the people who share it.
 - Rate limits are kept in memory, so the API runs as one instance for now.
 - Sign-in is by email and password only; there is no data export yet (write to support).
 
+[1.2.2]: https://github.com/gauravxsuvo/Rewatch/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/gauravxsuvo/Rewatch/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/gauravxsuvo/Rewatch/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/gauravxsuvo/Rewatch/compare/v1.0.2...v1.1.0
