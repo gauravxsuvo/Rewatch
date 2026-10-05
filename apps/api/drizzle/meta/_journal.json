@@ -120,6 +120,20 @@
       "when": 1791150699179,
       "tag": "0016_imports",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1791182414866,
+      "tag": "0017_track_artwork",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1791184484727,
+      "tag": "0018_profile_socials",
+      "breakpoints": true
     }
   ]
 }

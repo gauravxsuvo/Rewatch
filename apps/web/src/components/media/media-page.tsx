@@ -323,11 +323,22 @@ function Children({
           <li key={child.id}>
             <Link
               href={mediaHref(child.address)}
-              className="group flex items-baseline gap-4 px-4 py-3.5 transition-colors hover:bg-surface-2"
+              className={`group flex gap-4 px-4 transition-colors hover:bg-surface-2 ${isTracks ? 'items-center py-2.5' : 'items-baseline py-3.5'}`}
             >
               <span className="w-7 shrink-0 text-right text-sm tabular-nums text-subtle">
                 {child.position}
               </span>
+              {isTracks ? (
+                <Artwork
+                  seed={child.id}
+                  kind="track"
+                  title={child.title}
+                  src={child.posterUrl ?? media.posterUrl}
+                  size="thumb"
+                  sizes="44px"
+                  className="size-11 shrink-0 self-center"
+                />
+              ) : null}
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium group-hover:text-accent">
                   {child.title}

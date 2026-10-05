@@ -9,10 +9,11 @@ import {
   type TrackStatus,
 } from '@rewatch/contracts';
 import Link from 'next/link';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { BookmarkIcon, CheckIcon, HeartIcon } from '@/components/ui/icons';
 import { Notice } from '@/components/ui/notice';
+import { Select } from '@/components/ui/select';
 import { AddToListButton } from '@/components/lists/add-to-list';
 import { reviewsApi } from '@/components/reviews/api';
 import { ReviewEditor } from '@/components/reviews/review-editor';
@@ -98,6 +99,7 @@ export function TrackerPanel({
   /** The viewer's username, for the link to their review. */
   username: string | null;
 }) {
+  const statusId = useId();
   const tracked = useTracked<MediaState>(signedIn ? () => trackingApi.state(media.id) : null);
   const state = tracked.data;
   const myReview = useTracked<Page<Review>>(signedIn ? () => reviewsApi.mine(media.id) : null);
@@ -255,23 +257,23 @@ export function TrackerPanel({
 
       {container && state.progress ? (
         <div className="mt-5 grid gap-4 border-t border-line pt-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-6">
-          <label className="flex items-center gap-3 text-sm">
-            <span className="font-medium">Status</span>
-            <select
+          <div className="flex items-center gap-3 text-sm">
+            <label htmlFor={statusId} className="font-medium">
+              Status
+            </label>
+            <Select
+              id={statusId}
               value={state.status ?? ''}
-              onChange={(event) => chooseStatus(event.target.value)}
-              className="h-10 rounded-lg bg-surface px-3 text-sm ring-1 ring-inset ring-line hover:ring-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              <option value="">{statusLabel(null, state.verb)}</option>
-              {CONTAINER_STATUS_ORDER.filter((status) =>
-                state.allowedStatuses.includes(status),
-              ).map((status) => (
-                <option key={status} value={status}>
-                  {statusLabel(status, state.verb)}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={chooseStatus}
+              className="min-w-36"
+              options={[
+                { value: '', label: statusLabel(null, state.verb) },
+                ...CONTAINER_STATUS_ORDER.filter((status) =>
+                  state.allowedStatuses.includes(status),
+                ).map((status) => ({ value: status, label: statusLabel(status, state.verb) })),
+              ]}
+            />
+          </div>
           <div className="min-w-0">
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <span className="text-muted">{progressLabel(state.progress)}</span>

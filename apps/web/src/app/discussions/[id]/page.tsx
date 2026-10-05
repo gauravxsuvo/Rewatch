@@ -1,5 +1,6 @@
 import type { Comment, Page } from '@rewatch/contracts';
 import type { Metadata } from 'next';
+import { preview } from '@/lib/og-meta';
 import { DiscussionView } from '@/components/discussions/discussion-view';
 import { apiServer } from '@/lib/api/server';
 import { aboutName, discussionHref } from '@/lib/discussions';
@@ -21,7 +22,7 @@ export async function generateMetadata({
   return {
     title,
     description,
-    openGraph: { title, description },
+    ...preview({ title, description, alt: 'A discussion on Rewatch' }),
     alternates: { canonical: discussionHref(discussion.id) },
   };
 }

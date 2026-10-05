@@ -4,7 +4,7 @@ import type { DbExecutor } from '../../db/client';
 import { profileFavourites, uploads, userProfiles, type UserProfileRow } from '../../db/schema';
 
 export type ProfileFields = Partial<
-  Pick<UserProfileRow, 'displayName' | 'bio' | 'pronouns' | 'location' | 'websiteUrl'>
+  Pick<UserProfileRow, 'displayName' | 'bio' | 'pronouns' | 'location' | 'websiteUrl' | 'socials'>
 >;
 
 const IMAGE_COLUMN = { avatar: 'avatarKey', banner: 'bannerKey' } as const;

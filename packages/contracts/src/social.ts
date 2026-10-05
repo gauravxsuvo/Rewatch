@@ -1,8 +1,9 @@
 import { z } from 'zod';
-import { CONTROL, multiLine, singleLine } from './fields';
+import { clearable, CONTROL, multiLine, singleLine } from './fields';
 import { mediaSummarySchema, personSummarySchema } from './media';
 import { pageSchema } from './pagination';
 import { usernameSchema } from './auth';
+import { socialLinkSchema, socialsInputSchema } from './socials';
 
 // ── Enums & limits ───────────────────────────────────────────────────────────
 
@@ -28,7 +29,14 @@ export const IMAGE_PURPOSES = ['avatar', 'banner'] as const;
 export type ImagePurpose = (typeof IMAGE_PURPOSES)[number];
 /** Accepted upload types (sniffed from content, not trusted from the header). */
 export const IMAGE_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
-export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+/**
+ * The most an upload may weigh, by purpose. The web app crops a photo and shrinks the result to
+ * fit before it sends it, so a large phone photo is fine to pick but never reaches the server.
+ */
+export const IMAGE_MAX_BYTES = {
+  avatar: 1024 * 1024,
+  banner: 2 * 1024 * 1024,
+} as const satisfies Record<ImagePurpose, number>;
 
 export const PROFILE_LIMITS = {
   displayName: 50,
@@ -47,19 +55,22 @@ export const SocialErrorCode = {
 
 // ── Field rules ──────────────────────────────────────────────────────────────
 
-const websiteUrl = z
-  .string()
-  .trim()
-  .max(PROFILE_LIMITS.websiteUrl, `At most ${PROFILE_LIMITS.websiteUrl} characters`)
-  .transform((value) =>
-    value === '' ? null : /^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`,
-  )
-  .refine(
-    (value) =>
-      value === null ||
-      (z.url({ protocol: /^https?$/ }).safeParse(value).success && !CONTROL.test(value)),
-    'Enter a web address (https://…)',
-  );
+/** A web address; nothing (or `null`) clears it, and an address without `https://` gets it. */
+const websiteUrl = clearable(
+  z
+    .string()
+    .trim()
+    .max(PROFILE_LIMITS.websiteUrl, `At most ${PROFILE_LIMITS.websiteUrl} characters`)
+    .transform((value) =>
+      value === '' ? null : /^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`,
+    )
+    .refine(
+      (value) =>
+        value === null ||
+        (z.url({ protocol: /^https?$/ }).safeParse(value).success && !CONTROL.test(value)),
+      'Enter a web address (https://…)',
+    ),
+);
 
 // ── Shapes ───────────────────────────────────────────────────────────────────
 
@@ -87,6 +98,8 @@ export const profileSchema = userSummarySchema.extend({
   pronouns: z.string().nullable(),
   location: z.string().nullable(),
   websiteUrl: z.string().nullable(),
+  /** Where else to find them; empty when the viewer may not see the profile's details. */
+  socials: z.array(socialLinkSchema),
   joinedAt: z.iso.datetime(),
   /** Follows need approval. */
   isPrivate: z.boolean(),
@@ -156,6 +169,8 @@ export const profileUpdateBodySchema = z
     pronouns: singleLine(PROFILE_LIMITS.pronouns),
     location: singleLine(PROFILE_LIMITS.location),
     websiteUrl,
+    /** The whole set, replacing what is there: leave out a place to remove it. */
+    socials: socialsInputSchema,
   })
   .partial();
 

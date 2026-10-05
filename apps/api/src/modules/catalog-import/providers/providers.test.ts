@@ -183,6 +183,8 @@ describe('MusicBrainz normaliser', () => {
       [2, 'Paranoid Android', 383000],
       [3, 'Subterranean Homesick Alien', 267000],
     ]);
+    // A track has no cover of its own: it carries its album's.
+    expect(album.children.map((t) => t.posterUrl)).toEqual(Array(3).fill(album.posterUrl));
     // Tracks without their own credit inherit the album's artists.
     expect(album.children[0]!.credits[0]!.person.name).toBe('Radiohead');
     // "A feat. B": B is a featured artist.

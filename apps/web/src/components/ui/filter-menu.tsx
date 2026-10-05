@@ -79,7 +79,7 @@ export function FilterMenu({
               // Choosing something (a link) is the end of the conversation.
               if ((event.target as HTMLElement).closest('a')) setOpen(false);
             }}
-            className="fixed inset-x-3 bottom-3 z-30 max-h-[75dvh] overflow-y-auto rounded-2xl bg-surface p-4 shadow-2xl ring-1 ring-line sm:absolute sm:inset-x-auto sm:bottom-auto sm:left-0 sm:top-full sm:mt-2 sm:w-max sm:max-w-[min(90vw,38rem)] sm:max-h-[min(70dvh,32rem)]"
+            className="fixed inset-x-3 bottom-[4.5rem] z-30 max-h-[calc(100dvh-10rem)] overflow-y-auto rounded-2xl bg-surface p-4 shadow-2xl ring-1 ring-line sm:absolute sm:inset-x-auto sm:bottom-auto sm:left-0 sm:top-full sm:mt-2 sm:w-max sm:max-w-[min(90vw,38rem)] sm:max-h-[min(70dvh,32rem)]"
           >
             <div className="mb-4 flex items-center justify-between sm:hidden">
               <p className="font-display text-xl">{label}</p>

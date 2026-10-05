@@ -16,6 +16,7 @@ import { moderationApi } from '@/components/moderation/api';
 import { errorMessage } from '@/components/tracking/use-tracking';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
+import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import {
   availableDecisions,
@@ -168,20 +169,16 @@ export function DecisionPanel({
               <label htmlFor={`${id}-days`} className="text-sm font-medium">
                 For how long
               </label>
-              <select
+              <Select
                 id={`${id}-days`}
-                value={days}
-                onChange={(event) =>
-                  setDays(Number(event.target.value) as (typeof SUSPENSION_CHOICES)[number])
-                }
-                className={cn(FIELD, 'h-11 py-0')}
-              >
-                {SUSPENSION_CHOICES.map((choice) => (
-                  <option key={choice} value={choice}>
-                    {suspensionLabel(choice)}
-                  </option>
-                ))}
-              </select>
+                value={String(days)}
+                onChange={(value) => setDays(Number(value) as (typeof SUSPENSION_CHOICES)[number])}
+                className="h-11 w-full"
+                options={SUSPENSION_CHOICES.map((choice) => ({
+                  value: String(choice),
+                  label: suspensionLabel(choice),
+                }))}
+              />
             </div>
           ) : null}
 
@@ -189,19 +186,16 @@ export function DecisionPanel({
             <label htmlFor={`${id}-category`} className="text-sm font-medium">
               Which rule <span className="text-subtle">(optional)</span>
             </label>
-            <select
+            <Select
               id={`${id}-category`}
               value={category}
-              onChange={(event) => setCategory(event.target.value as ReportReason | '')}
-              className={cn(FIELD, 'h-11 py-0')}
-            >
-              <option value="">No category</option>
-              {REPORT_REASONS.map((reason) => (
-                <option key={reason} value={reason}>
-                  {REASON_LABEL[reason]}
-                </option>
-              ))}
-            </select>
+              onChange={setCategory}
+              className="h-11 w-full"
+              options={[
+                { value: '', label: 'No category' },
+                ...REPORT_REASONS.map((reason) => ({ value: reason, label: REASON_LABEL[reason] })),
+              ]}
+            />
           </div>
 
           {selected.action === 'dismiss' ? null : (

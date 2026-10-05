@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getCredits, getMedia } from '@/lib/catalog';
 import { mediaHref } from '@/lib/media';
+import { preview } from '@/lib/og-meta';
 import { getViewer } from '@/lib/session';
 import { MediaPage } from './media-page';
 
@@ -35,11 +36,13 @@ export async function mediaMetadata(params: MediaRouteParams): Promise<Metadata>
     title,
     description,
     alternates: { canonical: mediaHref(media.address) },
-    openGraph: {
+    ...preview({
       title,
       description,
-      ...(media.posterUrl ? { images: [{ url: media.posterUrl }] } : {}),
-    },
+      path: `/og/media/${media.id}`,
+      alt: `${title} on Rewatch`,
+      canonical: mediaHref(media.address),
+    }),
   };
 }
 

@@ -1,10 +1,12 @@
 import { MEDIA_KINDS, type MediaKind, type Page, type RatedItem } from '@rewatch/contracts';
 import type { Metadata } from 'next';
+import { profileMetadata } from '@/lib/og-meta';
 import Link from 'next/link';
 import { single } from '@/components/media/media-route';
 import { MediaCard, MediaGrid } from '@/components/media/media-card';
 import { ProfileSubHeader } from '@/components/profile/profile-tabs';
-import { FilterChips, hrefWith } from '@/components/tracking/filter-chips';
+import { hrefWith } from '@/components/tracking/filter-chips';
+import { ChoiceFilter, FilterRow } from '@/components/ui/choice-filter';
 import { Stars } from '@/components/tracking/stars';
 import { HeartIcon, NextArrow } from '@/components/ui/icons';
 import { apiServer } from '@/lib/api/server';
@@ -19,7 +21,7 @@ export async function generateMetadata({
   params,
 }: PageProps<'/u/[username]/ratings'>): Promise<Metadata> {
   const profile = await getProfile((await params).username);
-  return { title: `Ratings by @${profile.username}` };
+  return profileMetadata(profile, `Ratings by @${profile.username}`);
 }
 
 export default async function RatingsPage({
@@ -49,29 +51,32 @@ export default async function RatingsPage({
     <div className="mx-auto w-full max-w-5xl px-5 pb-24 pt-10 sm:px-8 sm:pt-14">
       <ProfileSubHeader profile={profile} title="Ratings" active="ratings" />
 
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <FilterChips
-          label="Filter by type"
-          chips={[
-            { label: 'Everything', href: hrefWith(base, { sort: sortParam }), active: !kind },
-            ...KINDS.map((value) => ({
-              label: value === 'series' ? 'Series' : `${KIND_LABEL[value]}s`,
-              href: hrefWith(base, { kind: value, sort: sortParam }),
-              active: kind === value,
-            })),
-          ]}
-        />
-        <FilterChips
-          label="Sort"
-          chips={[
-            { label: 'Recent', href: hrefWith(base, { kind }), active: sort === 'recent' },
-            {
-              label: 'Highest',
-              href: hrefWith(base, { kind, sort: 'highest' }),
-              active: sort === 'highest',
-            },
-          ]}
-        />
+      <div className="mt-8">
+        <FilterRow clearHref={kind || sortParam ? base : undefined}>
+          <ChoiceFilter
+            label="Type"
+            choices={[
+              { label: 'Everything', href: hrefWith(base, { sort: sortParam }), active: !kind },
+              ...KINDS.map((value) => ({
+                label: value === 'series' ? 'Series' : `${KIND_LABEL[value]}s`,
+                href: hrefWith(base, { kind: value, sort: sortParam }),
+                active: kind === value,
+              })),
+            ]}
+          />
+          <ChoiceFilter
+            label="Sort"
+            anyLabel="Recent"
+            choices={[
+              { label: 'Recent', href: hrefWith(base, { kind }), active: sort === 'recent' },
+              {
+                label: 'Highest',
+                href: hrefWith(base, { kind, sort: 'highest' }),
+                active: sort === 'highest',
+              },
+            ]}
+          />
+        </FilterRow>
       </div>
 
       <div className="mt-10">

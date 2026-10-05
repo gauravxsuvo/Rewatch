@@ -16,6 +16,7 @@ import { excerpt, plural, reviewHref, spoilerScope } from '@/lib/reviews';
 import { formatCalendarDate } from '@/lib/tracking';
 import { reviewsApi } from './api';
 import { LikeButton } from './like-button';
+import { ShareReviewButton } from './share-review';
 
 /** How much of a review a card shows before "Read more". */
 const CARD_EXCERPT = 480;
@@ -256,6 +257,13 @@ export function ReviewCard({
             <CommentIcon className="size-4" />
             {commentCount ?? review.commentCount}
           </Link>
+          {review.shielded ? null : (
+            <ShareReviewButton
+              reviewId={review.id}
+              username={review.author.username}
+              title={review.media.title}
+            />
+          )}
           {own ? null : (
             <ReportButton
               entityType="review"

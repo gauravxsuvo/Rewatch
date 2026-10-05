@@ -1,5 +1,6 @@
 import type { Favourites } from '@rewatch/contracts';
 import type { Metadata } from 'next';
+import { profileMetadata } from '@/lib/og-meta';
 import { FavouritesView } from '@/components/profile/favourites-view';
 import { ProfileHeader } from '@/components/profile/profile-header';
 import { ProfileTabs } from '@/components/profile/profile-tabs';
@@ -14,8 +15,7 @@ export async function generateMetadata({ params }: PageProps<'/u/[username]'>): 
     ? `${profile.displayName} (@${profile.username})`
     : `@${profile.username}`;
   return {
-    title: name,
-    description: profile.bio ?? `${name} on Rewatch.`,
+    ...profileMetadata(profile, name),
     alternates: { canonical: `/@${profile.username}` },
   };
 }

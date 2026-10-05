@@ -3,6 +3,7 @@
 import type { MediaKind } from '@rewatch/contracts';
 import Image from 'next/image';
 import { useState } from 'react';
+import { MusicIcon } from '@/components/ui/icons';
 import { cn } from '@/lib/cn';
 import { artworkShape, hashIndex, KIND_LABEL } from '@/lib/media';
 
@@ -32,8 +33,8 @@ interface ArtworkProps {
   byline?: string | null;
   /** Small label on the placeholder (year, "Season 2"…). */
   caption?: string | null;
-  /** Hero artwork gets larger placeholder type. */
-  size?: 'card' | 'hero';
+  /** Hero artwork gets larger placeholder type; a thumb is a small cover in a list row. */
+  size?: 'card' | 'hero' | 'thumb';
   /** Rendered width hint for the image optimiser. */
   sizes?: string;
   priority?: boolean;
@@ -77,6 +78,22 @@ export function Artwork({
           className="object-cover"
           onError={() => setFailed(true)}
         />
+      </div>
+    );
+  }
+
+  if (size === 'thumb') {
+    // Too small for lettering: just the tone and a note.
+    return (
+      <div
+        aria-hidden
+        className={cn(
+          frame,
+          TONES[hashIndex(seed, TONES.length)],
+          'grid place-items-center text-art-fg',
+        )}
+      >
+        <MusicIcon className="size-1/2 opacity-70" />
       </div>
     );
   }

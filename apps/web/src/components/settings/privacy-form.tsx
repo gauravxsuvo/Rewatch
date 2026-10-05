@@ -9,6 +9,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { Notice } from '@/components/ui/notice';
+import { Select } from '@/components/ui/select';
 import { apiClient } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
 import { describeError } from '@/lib/forms';
@@ -116,19 +117,15 @@ export function PrivacyForm({ initial }: { initial: Settings }) {
               </label>
               <p className="text-sm text-subtle">{row.hint}</p>
             </div>
-            <select
+            <Select
               id={`visibility-${row.key}`}
+              size="sm"
               value={settings[row.key] as Visibility}
               disabled={saving !== null}
-              onChange={(event) => update({ [row.key]: event.target.value } as Partial<Settings>)}
-              className="h-9 rounded-lg bg-surface px-3 text-sm ring-1 ring-inset ring-line hover:ring-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
-            >
-              {VISIBILITIES.map((value) => (
-                <option key={value} value={value}>
-                  {VISIBILITY_LABEL[value]}
-                </option>
-              ))}
-            </select>
+              onChange={(value) => update({ [row.key]: value } as Partial<Settings>)}
+              className="min-w-36"
+              options={VISIBILITIES.map((value) => ({ value, label: VISIBILITY_LABEL[value] }))}
+            />
           </div>
         ))}
       </div>
@@ -142,21 +139,15 @@ export function PrivacyForm({ initial }: { initial: Settings }) {
             Reviews and discussions marked as spoilers show a shield instead of the text.
           </p>
         </div>
-        <select
+        <Select
           id="show-spoilers"
+          size="sm"
           value={settings.showSpoilers}
           disabled={saving !== null}
-          onChange={(event) =>
-            update({ showSpoilers: event.target.value as Settings['showSpoilers'] })
-          }
-          className="h-9 rounded-lg bg-surface px-3 text-sm ring-1 ring-inset ring-line hover:ring-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
-        >
-          {SPOILER_PREFERENCES.map((value) => (
-            <option key={value} value={value}>
-              {SPOILER_LABEL[value]}
-            </option>
-          ))}
-        </select>
+          onChange={(value) => update({ showSpoilers: value })}
+          className="min-w-36"
+          options={SPOILER_PREFERENCES.map((value) => ({ value, label: SPOILER_LABEL[value] }))}
+        />
       </div>
     </div>
   );

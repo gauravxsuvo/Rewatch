@@ -6,6 +6,53 @@ All notable changes to Rewatch are written down here, newest first. The format f
 the last one, and a change that breaks something the first. How a release is cut is in
 [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
+## [1.2.0] - 2026-10-05
+
+Profiles and reviews travel: share them as pictures for Stories and Status, and links to
+Rewatch now preview with the right cover, banner and stars. Add your socials, crop your photos,
+and enjoy calmer dropdowns and cover art on every song.
+
+### Added
+
+- **Share your profile.** A Share button on every profile makes a 9:16 picture for Instagram
+  Stories and WhatsApp status: your picture, name, link, titles, hours and rewatches, and your
+  favourite films with their covers, in three looks (Night, Paper, Ember). On a phone it opens
+  the share sheet; on a laptop you can save the picture or copy the link. It only shows what
+  the person looking can already see on your profile.
+- **Share a review.** A Share button on every review makes a 9:16 picture for Stories: the
+  cover, the title, the stars, the start of the review and who wrote it. A review with spoilers
+  never prints its text.
+- **Link previews.** Sharing a link to Rewatch now shows a picture. A profile shows the person's
+  banner, picture, numbers and favourites. A review shows the work, the stars and the start of
+  the text over its writer's banner. A film, series, season, episode, album or song shows its
+  cover with the title, genres and rating. Lists, actors and artists have one too, and every
+  other page shows the site's. Previews show only what anyone may see, so a private profile
+  shows just a name and a picture.
+- **Socials.** Add your Instagram, X, Threads, TikTok, YouTube, Twitch, Bluesky, Mastodon,
+  Letterboxd, Spotify, Last.fm, Facebook, LinkedIn or GitHub in Settings, Profile, as a username
+  or a pasted link. They show on a new Socials tab on your profile.
+- **Crop before you upload.** Choosing a profile picture or a banner opens a crop step: drag to
+  move, zoom with the slider, the wheel or two fingers.
+- **A new look for dropdowns.** One styled dropdown replaces the browser's own on the status
+  picker, the privacy settings, the spoiler scope, the import and the admin forms.
+
+### Changed
+
+- The filters on a profile (activity, diary, ratings, reviews, backlog, lists and stats) are
+  dropdowns, like the ones on Browse, instead of rows of chips.
+- A profile picture can weigh up to 1 MB and a banner up to 2 MB (it was 5 MB for both). The
+  crop step shrinks a photo to fit, so large photos are still fine to pick.
+- A new logo: two posters, one just behind the other, with a small cue dot. It is the browser
+  icon, the home screen icon and the mark in the side navigation.
+
+### Fixed
+
+- Saving the profile form with the website left empty no longer says "Invalid input: expected
+  string, received null". The same went for clearing the display name, bio, pronouns or location.
+- Songs and tracklists have cover art. Each track shows its album's cover on its own page, in
+  tracklists, diaries and lists. Tracks added earlier are filled in by the update.
+- The filter sheet on a phone no longer sits behind the bottom navigation.
+
 ## [1.1.0] - 2026-10-05
 
 Rewatch learns your taste, helps you find what to watch next, and gets a new shape: a side

@@ -3,10 +3,8 @@
 import type { MediaKind, MediaSummary } from '@rewatch/contracts';
 import { useEffect, useId, useState } from 'react';
 import { errorMessage } from '@/components/tracking/use-tracking';
+import { Select } from '@/components/ui/select';
 import { reviewsApi } from './api';
-
-const SELECT =
-  'h-10 w-full rounded-lg bg-surface px-3 text-sm ring-1 ring-inset ring-line hover:ring-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 
 const label = (item: MediaSummary) =>
   item.position === null ? item.title : `${item.position}. ${item.title}`;
@@ -101,19 +99,19 @@ export function SpoilerScopePicker({
           <label htmlFor={`${id}-season`} className="text-sm font-medium">
             Spoilers go up to
           </label>
-          <select
+          <Select
             id={`${id}-season`}
             value={seasonId}
-            onChange={(event) => pickSeason(event.target.value)}
-            className={SELECT}
-          >
-            <option value="">The whole series</option>
-            {seasons.map((season) => (
-              <option key={season.id} value={season.id}>
-                {season.position === 0 ? 'Specials' : `Season ${season.position}`}
-              </option>
-            ))}
-          </select>
+            onChange={pickSeason}
+            className="w-full"
+            options={[
+              { value: '', label: 'The whole series' },
+              ...seasons.map((season) => ({
+                value: season.id,
+                label: season.position === 0 ? 'Specials' : `Season ${season.position}`,
+              })),
+            ]}
+          />
         </div>
       ) : null}
       {(isSeries ? seasonId !== '' : true) ? (
@@ -121,19 +119,19 @@ export function SpoilerScopePicker({
           <label htmlFor={`${id}-episode`} className="text-sm font-medium">
             {isSeries ? 'Within that season' : 'Spoilers go up to'}
           </label>
-          <select
+          <Select
             id={`${id}-episode`}
             value={episodeId}
-            onChange={(event) => pickEpisode(event.target.value)}
-            className={SELECT}
-          >
-            <option value="">{isSeries ? 'The end of the season' : 'The whole season'}</option>
-            {episodes.map((episode) => (
-              <option key={episode.id} value={episode.id}>
-                Episode {label(episode)}
-              </option>
-            ))}
-          </select>
+            onChange={pickEpisode}
+            className="w-full"
+            options={[
+              { value: '', label: isSeries ? 'The end of the season' : 'The whole season' },
+              ...episodes.map((episode) => ({
+                value: episode.id,
+                label: `Episode ${label(episode)}`,
+              })),
+            ]}
+          />
         </div>
       ) : null}
       {error ? (

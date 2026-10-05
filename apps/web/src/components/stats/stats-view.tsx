@@ -1,7 +1,7 @@
 import { STATS_CATEGORIES, type Stats, type StatsCategory } from '@rewatch/contracts';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { FilterChips } from '@/components/tracking/filter-chips';
+import { ChoiceFilter, FilterRow } from '@/components/ui/choice-filter';
 import { Stars } from '@/components/tracking/stars';
 import { ButtonLink } from '@/components/ui/button';
 import {
@@ -143,11 +143,11 @@ export function StatsView({ stats, self }: { stats: Stats; self: boolean }) {
 
   return (
     <div>
-      <div className="flex flex-col gap-3">
-        <FilterChips
+      <FilterRow clearHref={period !== 'all' || kind ? statsHref(username, {}) : undefined}>
+        <ChoiceFilter
           label="Period"
-          scrollable
-          chips={[
+          anyLabel={periodLabel('all')}
+          choices={[
             {
               label: periodLabel('all'),
               href: statsHref(username, { ...view, period: 'all' }),
@@ -160,10 +160,9 @@ export function StatsView({ stats, self }: { stats: Stats; self: boolean }) {
             })),
           ]}
         />
-        <FilterChips
+        <ChoiceFilter
           label="Kind"
-          scrollable
-          chips={[
+          choices={[
             {
               label: 'Everything',
               href: statsHref(username, { ...view, kind: undefined }),
@@ -176,7 +175,7 @@ export function StatsView({ stats, self }: { stats: Stats; self: boolean }) {
             })),
           ]}
         />
-      </div>
+      </FilterRow>
 
       {empty ? (
         <p className="mt-10 rounded-2xl px-6 py-14 text-center text-muted ring-1 ring-inset ring-line">
@@ -243,21 +242,24 @@ export function StatsView({ stats, self }: { stats: Stats; self: boolean }) {
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-display text-2xl">Breakdown</h2>
                 {stats.ratings ? (
-                  <FilterChips
-                    label="Order"
-                    chips={[
-                      {
-                        label: 'Most watched',
-                        href: statsHref(username, { ...view, rank: 'watched' }),
-                        active: rank === 'watched',
-                      },
-                      {
-                        label: 'Highest rated',
-                        href: statsHref(username, { ...view, rank: 'rating' }),
-                        active: rank === 'rating',
-                      },
-                    ]}
-                  />
+                  <FilterRow>
+                    <ChoiceFilter
+                      label="Order"
+                      anyLabel="Most watched"
+                      choices={[
+                        {
+                          label: 'Most watched',
+                          href: statsHref(username, { ...view, rank: 'watched' }),
+                          active: rank === 'watched',
+                        },
+                        {
+                          label: 'Highest rated',
+                          href: statsHref(username, { ...view, rank: 'rating' }),
+                          active: rank === 'rating',
+                        },
+                      ]}
+                    />
+                  </FilterRow>
                 ) : null}
               </div>
               {rank === 'rating' ? (

@@ -9,19 +9,28 @@ import { Notice } from '@/components/ui/notice';
 import { apiClient } from '@/lib/api/client';
 import { cn } from '@/lib/cn';
 import { formDataObject, useApiForm } from '@/lib/forms';
+import { rowsFrom, SocialsEditor, type SocialRow } from './socials-editor';
 
-/** Display name, pronouns, bio, location and website. */
+/** Display name, pronouns, bio, location, website and social links. */
 export function ProfileForm({ profile }: { profile: Profile }) {
   const router = useRouter();
   const { pending, fieldErrors, formError, submit } = useApiForm();
   const [saved, setSaved] = useState(false);
   const [bio, setBio] = useState(profile.bio ?? '');
+  const [socials, setSocials] = useState<SocialRow[]>(() => rowsFrom(profile.socials));
   const bioId = useId();
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaved(false);
-    await submit(profileUpdateBodySchema, formDataObject(event.currentTarget), async (body) => {
+    const values = {
+      ...formDataObject(event.currentTarget),
+      // A row left empty is a row nobody meant to add.
+      socials: socials
+        .filter((row) => row.value.trim() !== '')
+        .map(({ platform, value }) => ({ platform, value })),
+    };
+    await submit(profileUpdateBodySchema, values, async (body) => {
       await apiClient('/me/profile', { method: 'PATCH', body });
       setSaved(true);
       router.refresh();
@@ -90,6 +99,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
         placeholder="https://"
         error={fieldErrors.websiteUrl}
       />
+      <SocialsEditor rows={socials} onChange={setSocials} errors={fieldErrors} />
       <div>
         <Button type="submit" disabled={pending}>
           {pending ? 'Saving…' : 'Save profile'}

@@ -25,7 +25,7 @@ export const profilesRoutes: FastifyPluginAsyncZod = async (app) => {
   // page cannot send them without a preflight. The type is re-checked from the bytes.
   app.addContentTypeParser(
     [...IMAGE_CONTENT_TYPES],
-    { parseAs: 'buffer', bodyLimit: IMAGE_MAX_BYTES },
+    { parseAs: 'buffer', bodyLimit: Math.max(...Object.values(IMAGE_MAX_BYTES)) },
     (_request, body, done) => done(null, body),
   );
 
@@ -91,10 +91,10 @@ export const profilesRoutes: FastifyPluginAsyncZod = async (app) => {
       {
         schema: {
           tags: ['profiles'],
-          summary: `Upload a new ${purpose} (raw JPEG/PNG/WebP body, ≤ 5 MB; re-encoded)`,
+          summary: `Upload a new ${purpose} (raw JPEG/PNG/WebP body, ≤ ${IMAGE_MAX_BYTES[purpose] / (1024 * 1024)} MB; re-encoded)`,
           response: { 200: imageUploadResponseSchema },
         },
-        bodyLimit: IMAGE_MAX_BYTES,
+        bodyLimit: IMAGE_MAX_BYTES[purpose],
         preHandler: requireAuth({ write: true }),
         config: { rateLimit: uploadLimit },
       },

@@ -11,6 +11,7 @@ import { orNotFound } from '@/lib/catalog';
 import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/format';
 import { countryName, outboundLinks, personHref, ROLE_TAB } from '@/lib/media';
+import { preview } from '@/lib/og-meta';
 import { getViewer } from '@/lib/session';
 import { NextArrow } from '@/components/ui/icons';
 
@@ -43,6 +44,13 @@ export async function personMetadata(slug: string): Promise<Metadata> {
     title: person.name,
     description: person.bio ?? `${person.name} on Rewatch. Films, series and music.`,
     alternates: { canonical: personHref(person) },
+    ...preview({
+      title: person.name,
+      description: person.bio ? person.bio.slice(0, 200) : `${person.name} on Rewatch.`,
+      path: `/og/person/${encodeURIComponent(person.slug)}`,
+      alt: `${person.name} on Rewatch`,
+      canonical: personHref(person),
+    }),
   };
 }
 

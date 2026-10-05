@@ -4,6 +4,7 @@ export * from './health';
 export * from './auth';
 export * from './media';
 export * from './social';
+export * from './socials';
 export * from './tracking';
 export * from './reviews';
 export * from './lists';

@@ -1,5 +1,6 @@
 import type { TasteMatch, TasteProfile } from '@rewatch/contracts';
 import type { Metadata } from 'next';
+import { profileMetadata } from '@/lib/og-meta';
 import Link from 'next/link';
 import { ProfileSubHeader } from '@/components/profile/profile-tabs';
 import { ScoreRing } from '@/components/taste/match-view';
@@ -15,7 +16,7 @@ export async function generateMetadata({
   params,
 }: PageProps<'/u/[username]/taste'>): Promise<Metadata> {
   const profile = await getProfile((await params).username);
-  return { title: `Taste of @${profile.username}` };
+  return profileMetadata(profile, `Taste of @${profile.username}`);
 }
 
 /** What a visitor sees above someone's Taste DNA: how their own taste compares. */

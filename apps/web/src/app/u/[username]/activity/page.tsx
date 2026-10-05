@@ -1,5 +1,6 @@
 import type { Activity, Page } from '@rewatch/contracts';
 import type { Metadata } from 'next';
+import { profileMetadata } from '@/lib/og-meta';
 import { ActivityFeed } from '@/components/activity/activity-feed';
 import { ActivityFilterBar } from '@/components/activity/filter-bar';
 import { ProfileSubHeader } from '@/components/profile/profile-tabs';
@@ -14,7 +15,7 @@ export async function generateMetadata({
   params,
 }: PageProps<'/u/[username]/activity'>): Promise<Metadata> {
   const profile = await getProfile((await params).username);
-  return { title: `Activity by @${profile.username}` };
+  return profileMetadata(profile, `Activity by @${profile.username}`);
 }
 
 export default async function ActivityPage({

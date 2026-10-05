@@ -8,6 +8,7 @@ import {
   VISIBILITIES,
   type FavouriteCategory,
   type ImagePurpose,
+  type SocialPlatform,
   type Visibility,
 } from '@rewatch/contracts';
 import { sql } from 'drizzle-orm';
@@ -16,6 +17,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   smallint,
@@ -44,6 +46,8 @@ export const userProfiles = pgTable(
     pronouns: text(),
     location: text(),
     websiteUrl: text(),
+    /** Usernames by place (`{ "instagram": "maya" }`); links are built from them when read. */
+    socials: jsonb().$type<Partial<Record<SocialPlatform, string>>>().notNull().default({}),
     /** Object-storage keys of the current images. */
     avatarKey: text(),
     bannerKey: text(),
@@ -75,6 +79,7 @@ export const userProfiles = pgTable(
       'user_profiles_location_check',
       sql`char_length(${t.location}) <= ${sql.raw(String(PROFILE_LIMITS.location))}`,
     ),
+    check('user_profiles_socials_check', sql`jsonb_typeof(${t.socials}) = 'object'`),
     check(
       'user_profiles_website_url_check',
       sql`char_length(${t.websiteUrl}) <= ${sql.raw(String(PROFILE_LIMITS.websiteUrl))} AND ${t.websiteUrl} ~ '^https?://'`,

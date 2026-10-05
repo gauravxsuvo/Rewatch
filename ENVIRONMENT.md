@@ -56,7 +56,7 @@ Dev keeps `EMAIL_DRIVER=console` so test accounts never send real mail (`EMAIL_D
 
 **Providers on a public site (Phase 11).** Signed-in people can search TMDB, AniList and MusicBrainz and add what they find, so those providers' quotas are spent by your users: per person 20 additions an hour, 500 works waiting in all, results cached for fifteen minutes, per-address limits (in memory until Redis), and each provider's own rate limit in the HTTP client. TMDB's free API is for non-commercial use and needs attribution (the footer has it); see the launch-readiness table in plan.md before charging or showing ads. **Deploy order:** `npm run db:migrate` (it also creates new job queues), then the API and the worker; a worker started first exits with "did you run `npm run db:migrate`?".
 
-Also fixed: catalog refresh every 30 days, provider fetch log kept 7 days, image uploads ≤ 5 MB (avatar 512×512, banner 1500×500 WebP).
+Also fixed: catalog refresh every 30 days, provider fetch log kept 7 days, image uploads (avatar ≤ 1 MB at 512×512, banner ≤ 2 MB at 1500×500, both WebP; the web app crops and shrinks a photo to fit before it sends it).
 
 Added in later phases (documented here when implemented): Redis.
 

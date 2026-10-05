@@ -8,7 +8,15 @@ type Tab =
   | 'profile'
   | Extract<
       ProfileSection,
-      'activity' | 'diary' | 'ratings' | 'backlog' | 'reviews' | 'lists' | 'stats' | 'taste'
+      | 'activity'
+      | 'diary'
+      | 'ratings'
+      | 'backlog'
+      | 'reviews'
+      | 'lists'
+      | 'stats'
+      | 'taste'
+      | 'socials'
     >;
 
 const LABEL: Record<Tab, string> = {
@@ -21,9 +29,10 @@ const LABEL: Record<Tab, string> = {
   backlog: 'Backlog',
   stats: 'Stats',
   taste: 'Taste',
+  socials: 'Socials',
 };
 
-/** Profile, Activity, Diary, Ratings, Reviews, Lists, Backlog, Stats, Taste: only the sections this viewer may open. */
+/** Profile, Activity, Diary, Ratings, Reviews, Lists, Backlog, Stats, Taste, Socials: only the sections this viewer may open. */
 export function ProfileTabs({ profile, active }: { profile: Profile; active: Tab }) {
   const tabs: Tab[] = [
     'profile',
@@ -36,6 +45,10 @@ export function ProfileTabs({ profile, active }: { profile: Profile; active: Tab
     ...(profile.access.diary ? (['stats'] as const) : []),
     // Taste is read from the diary and the ratings (ADR-057): it needs both.
     ...(profile.access.diary && profile.access.ratings ? (['taste'] as const) : []),
+    // Socials sit with the profile's details; their owner always sees the tab, to add some.
+    ...(profile.access.details && (profile.socials.length > 0 || profile.relationship?.isSelf)
+      ? (['socials'] as const)
+      : []),
   ];
   if (tabs.length === 1) return null;
   return (

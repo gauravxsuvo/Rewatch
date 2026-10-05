@@ -1,10 +1,12 @@
 import { MEDIA_KINDS, type DiaryEntry, type MediaKind, type Page } from '@rewatch/contracts';
 import type { Metadata } from 'next';
+import { profileMetadata } from '@/lib/og-meta';
 import Link from 'next/link';
 import { single } from '@/components/media/media-route';
 import { ProfileSubHeader } from '@/components/profile/profile-tabs';
 import { DiaryList } from '@/components/tracking/diary-list';
-import { FilterChips, hrefWith } from '@/components/tracking/filter-chips';
+import { hrefWith } from '@/components/tracking/filter-chips';
+import { ChoiceFilter, FilterRow } from '@/components/ui/choice-filter';
 import { apiServer } from '@/lib/api/server';
 import { orNotFound } from '@/lib/catalog';
 import { KIND_LABEL, profileHref } from '@/lib/media';
@@ -19,7 +21,7 @@ export async function generateMetadata({
   params,
 }: PageProps<'/u/[username]/diary'>): Promise<Metadata> {
   const profile = await getProfile((await params).username);
-  return { title: `Diary of @${profile.username}` };
+  return profileMetadata(profile, `Diary of @${profile.username}`);
 }
 
 export default async function DiaryPage({
@@ -54,43 +56,31 @@ export default async function DiaryPage({
     <div className="mx-auto w-full max-w-4xl px-5 pb-24 pt-10 sm:px-8 sm:pt-14">
       <ProfileSubHeader profile={profile} title="Diary" active="diary" />
 
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <FilterChips
-          label="Filter by type"
-          chips={[
-            { label: 'Everything', href: hrefWith(base, { year }), active: !kind },
-            ...KINDS.map((value) => ({
-              label: value === 'series' ? 'Series' : `${KIND_LABEL[value]}s`,
-              href: hrefWith(base, { kind: value, year }),
-              active: kind === value,
-            })),
-          ]}
-        />
-        <form method="get" action={base} className="flex items-center gap-2">
-          {kind ? <input type="hidden" name="kind" value={kind} /> : null}
-          <label htmlFor="diary-year" className="sr-only">
-            Year
-          </label>
-          <select
-            id="diary-year"
-            name="year"
-            defaultValue={year ?? ''}
-            className="h-8 rounded-full bg-surface px-3 text-sm ring-1 ring-inset ring-line hover:ring-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <option value="">All years</option>
-            {years.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-          <button
-            type="submit"
-            className="h-8 rounded-full px-3 text-sm font-medium text-muted ring-1 ring-inset ring-line hover:text-fg hover:ring-line-strong"
-          >
-            Show
-          </button>
-        </form>
+      <div className="mt-8">
+        <FilterRow clearHref={kind || year ? base : undefined}>
+          <ChoiceFilter
+            label="Type"
+            choices={[
+              { label: 'Everything', href: hrefWith(base, { year }), active: !kind },
+              ...KINDS.map((value) => ({
+                label: value === 'series' ? 'Series' : `${KIND_LABEL[value]}s`,
+                href: hrefWith(base, { kind: value, year }),
+                active: kind === value,
+              })),
+            ]}
+          />
+          <ChoiceFilter
+            label="Year"
+            choices={[
+              { label: 'All years', href: hrefWith(base, { kind }), active: !year },
+              ...years.map((value) => ({
+                label: String(value),
+                href: hrefWith(base, { kind, year: value }),
+                active: year === value,
+              })),
+            ]}
+          />
+        </FilterRow>
       </div>
 
       <div className="mt-8">
