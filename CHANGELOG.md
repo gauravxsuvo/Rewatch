@@ -6,6 +6,20 @@ All notable changes to Rewatch are written down here, newest first. The format f
 the last one, and a change that breaks something the first. How a release is cut is in
 [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
+## [1.2.3] - 2026-10-05
+
+Log out, like, save, vote and the other one-click buttons work again.
+
+### Fixed
+
+- **Buttons that only send a click did nothing.** Log out, like (activity, review, list, comment),
+  save a list, vote, pin and lock a discussion, accept a follow request, resend the verification
+  email and cancel an import all send a request with nothing in it. On the way to the API such a
+  request now arrives as an empty body with no content type, which the API refused with "415
+  Unsupported Media Type". Log out looked like it did nothing: the page reloaded and you stayed
+  signed in. The API now lets an empty body through. A body with bytes and no content type, and
+  a content type it does not read (including `text/plain`), are still refused as before.
+
 ## [1.2.2] - 2026-10-05
 
 Profile pictures show up again when uploads are served from the CDN, and new pictures take about

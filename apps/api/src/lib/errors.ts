@@ -44,6 +44,9 @@ export const invalidField = (path: string, message: string) =>
 export const csrfRejected = () =>
   new AppError(403, ErrorCode.CsrfRejected, 'Request origin not allowed');
 
+export const unsupportedMediaType = () =>
+  new AppError(415, ErrorCode.UnsupportedMediaType, 'Unsupported Media Type');
+
 export const rateLimited = (retryAfterSeconds: number, message = 'Too many requests, slow down') =>
   new AppError(429, ErrorCode.RateLimited, message, { retryAfterSeconds });
 
