@@ -30,10 +30,10 @@ export default function PrivacyPage() {
         </p>
         <p>
           <strong className="text-fg">What you add.</strong> Your profile (display name, bio,
-          pronouns, location, website, avatar, banner, favourites), and everything you do on the
-          site: ratings, likes, what you have watched or listened to and how far, your diary and
-          backlog, reviews, comments, discussions and replies, lists, who you follow, block or mute,
-          reports you file, and your notification settings.
+          pronouns, location, website, social usernames, avatar, banner, favourites), and everything
+          you do on the site: ratings, likes, what you have watched or listened to and how far, your
+          diary and backlog, reviews, comments, discussions and replies, lists, who you follow,
+          block or mute, reports you file, and your notification settings.
         </p>
         <p>
           <strong className="text-fg">Technical data.</strong> For each device you sign in on we
@@ -102,6 +102,13 @@ export default function PrivacyPage() {
         <p>
           What you make public is public: it can be seen by people who are not signed in and may be
           found by search engines.
+        </p>
+        <p>
+          When someone shares a link to a public profile, review, list or work, the site they share
+          it on may show a picture made from what is already public there: a name, picture and
+          banner, a few totals, favourites, and the start of a review (never one marked as having
+          spoilers). Nothing private is used for these pictures. The Share button also makes a
+          picture of a profile or review for you to post yourself.
         </p>
       </Clause>
 
