@@ -141,7 +141,7 @@ export const meSchema = z.object({
   createdAt: z.iso.datetime(),
   /** From the profile (Phase 4): shown in the header. */
   displayName: z.string().nullable(),
-  /** Path on the API origin (`/v1/files/…`), or null. */
+  /** A path on the API origin (`/v1/files/…`) or the full address of the file on the CDN, or null. */
   avatarUrl: z.string().nullable(),
 });
 

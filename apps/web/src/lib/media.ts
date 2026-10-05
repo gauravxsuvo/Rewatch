@@ -23,9 +23,16 @@ export function mediaHref(address: MediaAddress): string {
   return `${base}/season/${season}/episode/${episode}`;
 }
 
-/** Browser URL of an API file path (`/v1/files/…` is proxied under /api). */
+/** An uploaded file that lives at a full https address (on the CDN), not on the API. */
+export const isFileOnCdn = (path: string): boolean => /^https:\/\//i.test(path);
+
+/**
+ * Browser URL of an uploaded file: a CDN address as it is, or an API path (`/v1/files/…`),
+ * which is proxied under /api.
+ */
 export function fileSrc(path: string | null | undefined): string | null {
-  return path ? `/api${path}` : null;
+  if (!path) return null;
+  return isFileOnCdn(path) ? path : `/api${path}`;
 }
 
 /** The pages under a profile. */

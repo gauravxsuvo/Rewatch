@@ -1,6 +1,7 @@
 import 'server-only';
 import sharp from 'sharp';
 import { apiBaseUrl } from '@/lib/api/edge';
+import { isFileOnCdn } from '@/lib/media';
 import { isTrustedArtwork } from '@/lib/share';
 
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
@@ -58,9 +59,14 @@ export async function fetchImage(url: string, shape: ImageShape): Promise<string
   }
 }
 
-/** A picture the API serves (`/v1/files/…`: a profile picture or a banner). */
+/**
+ * A profile picture or a banner: a path the API serves (`/v1/files/…`) or, once uploads sit
+ * behind a CDN, the full https address of the file.
+ */
 export const fetchUpload = (path: string | null, shape: ImageShape) =>
-  path ? fetchImage(`${apiBaseUrl()}${path}`, shape) : Promise.resolve(null);
+  path
+    ? fetchImage(isFileOnCdn(path) ? path : `${apiBaseUrl()}${path}`, shape)
+    : Promise.resolve(null);
 
 /** Artwork from a catalog provider; only the hosts the site already shows artwork from. */
 export const fetchArtwork = (url: string | null, shape: ImageShape) =>

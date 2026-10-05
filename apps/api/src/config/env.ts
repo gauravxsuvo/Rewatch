@@ -91,6 +91,17 @@ const baseEnvSchema = z.object({
   /** Key prefix inside the bucket (a preview deployment's scope, e.g. `preview/pr-42/`). */
   S3_PREFIX: z.string().trim().optional(),
   /**
+   * Public address of a CDN in front of the bucket (Portways: `https://cdn.rewatch.cc`). Set, the API
+   * keeps uploads under `S3_CDN_KEY_PREFIX` (the part of the bucket the CDN serves) and hands out
+   * links on this address instead of serving the bytes itself. Ignored when `S3_PREFIX` is set.
+   */
+  S3_CDN_URL: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.url({ protocol: /^https$/ }).optional(),
+  ),
+  /** The folder of the bucket the CDN serves (blank or unset: `public/`). */
+  S3_CDN_KEY_PREFIX: z.string().trim().optional(),
+  /**
    * Shared with the web server: a request carrying it is believed about the browser's
    * address (see `lib/client-ip.ts`). At least 32 random characters.
    */
@@ -179,6 +190,13 @@ const envSchema = baseEnvSchema.superRefine((env, ctx) => {
       });
     }
   }
+  if (env.S3_CDN_URL && storage === 'local') {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['S3_CDN_URL'],
+      message: 'Needs S3 storage: a CDN cannot serve files kept on the container disk',
+    });
+  }
   if (env.NODE_ENV === 'production' && storage === 'local' && env.STORAGE_DRIVER !== 'local') {
     ctx.addIssue({
       code: 'custom',
@@ -238,6 +256,11 @@ export type StorageConfig =
       forcePathStyle: boolean;
       /** Empty, or ends with `/`. */
       prefix: string;
+      /**
+       * Where a CDN serves the bucket's files from (no trailing `/`), or null to serve them
+       * through `GET /v1/files/*`. Links are `<publicBaseUrl>/<key>`: the CDN's root is `prefix`.
+       */
+      publicBaseUrl: string | null;
     };
 
 export interface CatalogConfig {
@@ -304,7 +327,10 @@ function storageConfig(env: Env): StorageConfig {
   if (storageDriver(env) === 'local') return { driver: 'local', dir: env.STORAGE_DIR };
   // The in-cluster address has no size cap and skips the edge; validation guarantees one exists.
   const endpoint = (env.S3_INTERNAL_ENDPOINT ?? env.S3_ENDPOINT)!;
-  const prefix = (env.S3_PREFIX ?? '').replace(/^\/+/, '');
+  const scope = keyFolder(env.S3_PREFIX);
+  // An isolated scope (a preview deployment) is not under the folder the CDN serves, so it
+  // keeps serving its own files through the API.
+  const cdn = env.S3_CDN_URL && !scope ? env.S3_CDN_URL.replace(/\/+$/, '') : null;
   return {
     driver: 's3',
     endpoint,
@@ -313,8 +339,15 @@ function storageConfig(env: Env): StorageConfig {
     accessKeyId: env.S3_ACCESS_KEY_ID!,
     secretAccessKey: env.S3_SECRET_ACCESS_KEY!,
     forcePathStyle: env.S3_FORCE_PATH_STYLE ?? true,
-    prefix: prefix && !prefix.endsWith('/') ? `${prefix}/` : prefix,
+    prefix: cdn ? keyFolder(env.S3_CDN_KEY_PREFIX || 'public') : scope,
+    publicBaseUrl: cdn,
   };
+}
+
+/** A folder inside the bucket as a key prefix: no leading slash, one trailing slash, or empty. */
+function keyFolder(value: string | undefined): string {
+  const folder = (value ?? '').replace(/^\/+/, '').replace(/\/+$/, '');
+  return folder ? `${folder}/` : '';
 }
 
 function sessionConfig(env: Env): SessionConfig {

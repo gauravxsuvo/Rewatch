@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   countryName,
+  fileSrc,
   formatDuration,
   formatRuntime,
   hashIndex,
@@ -9,6 +10,27 @@ import {
   personHref,
   relationLabel,
 } from './media';
+
+describe('fileSrc', () => {
+  const key = 'avatars/00000000-0000-4000-8000-000000000000.webp';
+
+  it('proxies a path on the API under /api', () => {
+    expect(fileSrc(`/v1/files/${key}`)).toBe(`/api/v1/files/${key}`);
+  });
+
+  it('keeps the full address of a file on the CDN as it is', () => {
+    expect(fileSrc(`https://cdn.rewatch.cc/${key}`)).toBe(`https://cdn.rewatch.cc/${key}`);
+  });
+
+  it('has nothing for no file, and never passes on an address that is not https', () => {
+    expect(fileSrc(null)).toBeNull();
+    expect(fileSrc(undefined)).toBeNull();
+    expect(fileSrc('')).toBeNull();
+    // Anything else stays a same-origin address, so it can never load from elsewhere.
+    expect(fileSrc('http://cdn.example.com/a.webp')).toMatch(/^\/api/);
+    expect(fileSrc('javascript:alert(1)')).toMatch(/^\/api/);
+  });
+});
 
 describe('mediaHref', () => {
   it('builds URLs for every level', () => {

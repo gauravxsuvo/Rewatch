@@ -1,3 +1,4 @@
+import { ErrorCode } from '@rewatch/contracts';
 import { useState } from 'react';
 import type { z } from 'zod';
 import { ApiError } from './api/errors';
@@ -73,6 +74,10 @@ export function useApiForm() {
 }
 
 export function describeError(error: ApiError): string {
+  if (error.is(ErrorCode.CsrfRejected)) {
+    // The page was opened from an address the API does not trust (usually plain http://).
+    return 'We could not confirm this came from Rewatch. Open the site at https://rewatch.cc and try again.';
+  }
   if (error.status === 429) {
     const retry = Number(error.details?.retryAfterSeconds);
     if (Number.isFinite(retry) && retry > 0) {

@@ -13,6 +13,7 @@ import {
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { badRequest, notFound } from '../../lib/errors';
+import { UPLOAD_CACHE_CONTROL } from '../../lib/storage';
 import { requireAuth, viewerOf } from '../../plugins/auth';
 
 const uploadLimit = { max: 20, timeWindow: 60 * 60_000 };
@@ -126,7 +127,7 @@ export const profilesRoutes: FastifyPluginAsyncZod = async (app) => {
     {
       schema: {
         tags: ['profiles'],
-        summary: 'An uploaded image (immutable; cache forever)',
+        summary: 'An uploaded image (immutable; cached for a day)',
         params: z.object({
           folder: z.string().regex(/^[a-z]+$/),
           name: z.string().regex(/^[0-9a-f-]{36}\.webp$/),
@@ -138,7 +139,7 @@ export const profilesRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!body) throw notFound();
       return reply
         .header('content-type', 'image/webp')
-        .header('cache-control', 'public, max-age=31536000, immutable')
+        .header('cache-control', UPLOAD_CACHE_CONTROL)
         .header('content-disposition', 'inline')
         .send(body);
     },

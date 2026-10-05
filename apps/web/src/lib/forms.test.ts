@@ -25,6 +25,12 @@ describe('describeError', () => {
     ).toBe('Slow down (try again in 10 minutes)');
   });
 
+  it('explains a refused origin instead of repeating the API wording', () => {
+    expect(describeError(new ApiError(403, 'csrf_rejected', 'Request origin not allowed'))).toBe(
+      'We could not confirm this came from Rewatch. Open the site at https://rewatch.cc and try again.',
+    );
+  });
+
   it('hides server error details', () => {
     expect(describeError(new ApiError(500, 'internal_error', 'stack trace here'))).toBe(
       'Something went wrong on our side. Please try again.',
