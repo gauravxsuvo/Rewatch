@@ -6,6 +6,7 @@ import { AppNav } from '@/components/shell/app-nav';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { navItems } from '@/lib/navigation';
+import { OG_IMAGE, SITE_PREVIEW } from '@/lib/og-meta';
 import { getViewer } from '@/lib/session';
 import { themeInitScript } from '@/lib/theme';
 import './globals.css';
@@ -26,7 +27,13 @@ export const metadata: Metadata = {
   description:
     'Track, rate and review the films, series, anime and music you love. Build your taste, and find the people who share it.',
   applicationName: 'Rewatch',
-  openGraph: { type: 'website', siteName: 'Rewatch' },
+  // Every page without a picture of its own shows the site's.
+  openGraph: {
+    type: 'website',
+    siteName: 'Rewatch',
+    images: [{ url: SITE_PREVIEW, ...OG_IMAGE, alt: 'Rewatch: where you keep your taste' }],
+  },
+  twitter: { card: 'summary_large_image' },
 };
 
 export const viewport: Viewport = {

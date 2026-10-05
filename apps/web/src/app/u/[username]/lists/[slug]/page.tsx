@@ -4,6 +4,7 @@ import { ListView } from '@/components/lists/list-view';
 import { apiServer } from '@/lib/api/server';
 import { itemCountLabel } from '@/lib/lists';
 import { getList } from '@/lib/lists-data';
+import { preview } from '@/lib/og-meta';
 import { excerpt } from '@/lib/reviews';
 import { getViewer } from '@/lib/session';
 
@@ -20,7 +21,12 @@ export async function generateMetadata({
   return {
     title,
     description,
-    openGraph: { title, description },
+    ...preview({
+      title,
+      description,
+      path: `/og/list/${list.id}`,
+      alt: `${list.title}, a list on Rewatch`,
+    }),
     // Unlisted means "by link only": keep it out of search engines too.
     ...(list.visibility === 'unlisted' ? { robots: { index: false, follow: true } } : {}),
   };

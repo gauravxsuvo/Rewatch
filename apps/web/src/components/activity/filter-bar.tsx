@@ -1,5 +1,6 @@
 import { ACTIVITY_TYPES, MEDIA_KINDS } from '@rewatch/contracts';
-import { FilterChips, hrefWith } from '@/components/tracking/filter-chips';
+import { hrefWith } from '@/components/tracking/filter-chips';
+import { ChoiceFilter, FilterRow } from '@/components/ui/choice-filter';
 import { KIND_FILTER_LABEL, TYPE_LABEL, type ActivityFilters } from '@/lib/activity';
 
 /** Narrow activity by what was done and by the kind of work; the choice lives in the address. */
@@ -12,10 +13,10 @@ export function ActivityFilterBar({
   filters: ActivityFilters;
 }) {
   return (
-    <div className="flex flex-col gap-3">
-      <FilterChips
-        label="Kind of activity"
-        chips={[
+    <FilterRow clearHref={filters.type || filters.kind ? base : undefined}>
+      <ChoiceFilter
+        label="Activity"
+        choices={[
           {
             label: 'Everything',
             href: hrefWith(base, { kind: filters.kind }),
@@ -28,9 +29,9 @@ export function ActivityFilterBar({
           })),
         ]}
       />
-      <FilterChips
-        label="Kind of work"
-        chips={[
+      <ChoiceFilter
+        label="Works"
+        choices={[
           {
             label: 'All works',
             href: hrefWith(base, { type: filters.type }),
@@ -43,6 +44,6 @@ export function ActivityFilterBar({
           })),
         ]}
       />
-    </div>
+    </FilterRow>
   );
 }

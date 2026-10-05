@@ -26,6 +26,11 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   // The workspace packages live outside this app's folder; trace them too.
   outputFileTracingRoot: path.join(process.cwd(), '../../'),
+  // The share cards and link previews read their fonts from disk, which the tracer cannot see on its own.
+  outputFileTracingIncludes: {
+    '/share/**': ['./assets/fonts/*.woff'],
+    '/og/**': ['./assets/fonts/*.woff'],
+  },
   // Workspace packages ship TypeScript source.
   transpilePackages: ['@rewatch/contracts'],
   // Shown in the footer; the version this build was cut as.
@@ -49,7 +54,7 @@ const nextConfig: NextConfig = {
       { source: '/@:username', destination: '/u/:username' },
       {
         source:
-          '/@:username/:section(followers|following|diary|ratings|backlog|reviews|lists|activity|stats|taste|match)',
+          '/@:username/:section(followers|following|diary|ratings|backlog|reviews|lists|activity|stats|taste|match|socials)',
         destination: '/u/:username/:section',
       },
       { source: '/@:username/review/:id', destination: '/u/:username/review/:id' },

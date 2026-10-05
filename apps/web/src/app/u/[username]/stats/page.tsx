@@ -1,5 +1,6 @@
 import type { Stats } from '@rewatch/contracts';
 import type { Metadata } from 'next';
+import { profileMetadata } from '@/lib/og-meta';
 import { single } from '@/components/media/media-route';
 import { ProfileSubHeader } from '@/components/profile/profile-tabs';
 import { StatsView } from '@/components/stats/stats-view';
@@ -12,7 +13,7 @@ export async function generateMetadata({
   params,
 }: PageProps<'/u/[username]/stats'>): Promise<Metadata> {
   const profile = await getProfile((await params).username);
-  return { title: `Statistics for @${profile.username}` };
+  return profileMetadata(profile, `Statistics for @${profile.username}`);
 }
 
 export default async function StatsPage({

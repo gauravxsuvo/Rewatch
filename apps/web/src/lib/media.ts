@@ -40,7 +40,8 @@ export type ProfileSection =
   | 'activity'
   | 'stats'
   | 'taste'
-  | 'match';
+  | 'match'
+  | 'socials';
 
 /** Profile URL. */
 export function profileHref(username: string, section?: ProfileSection): string {

@@ -1,3 +1,4 @@
+import { profileMetadata } from '@/lib/og-meta';
 import type { Page, UserSummary } from '@rewatch/contracts';
 import Link from 'next/link';
 import { UserList } from './user-list';
@@ -67,7 +68,8 @@ export async function Connections({
 
 export async function connectionsMetadata(username: string, section: 'followers' | 'following') {
   const profile = await getProfile(username);
-  return {
-    title: `${section === 'followers' ? 'Followers of' : 'Followed by'} @${profile.username}`,
-  };
+  return profileMetadata(
+    profile,
+    `${section === 'followers' ? 'Followers of' : 'Followed by'} @${profile.username}`,
+  );
 }

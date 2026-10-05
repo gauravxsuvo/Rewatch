@@ -1,10 +1,12 @@
 import { MEDIA_KINDS, type MediaKind, type Page, type Review } from '@rewatch/contracts';
 import type { Metadata } from 'next';
+import { profileMetadata } from '@/lib/og-meta';
 import Link from 'next/link';
 import { single } from '@/components/media/media-route';
 import { ProfileSubHeader } from '@/components/profile/profile-tabs';
 import { ReviewCard } from '@/components/reviews/review-card';
-import { FilterChips, hrefWith } from '@/components/tracking/filter-chips';
+import { hrefWith } from '@/components/tracking/filter-chips';
+import { ChoiceFilter, FilterRow } from '@/components/ui/choice-filter';
 import { apiServer } from '@/lib/api/server';
 import { orNotFound } from '@/lib/catalog';
 import { KIND_LABEL, profileHref } from '@/lib/media';
@@ -19,7 +21,7 @@ export async function generateMetadata({
   params,
 }: PageProps<'/u/[username]/reviews'>): Promise<Metadata> {
   const profile = await getProfile((await params).username);
-  return { title: `Reviews by @${profile.username}` };
+  return profileMetadata(profile, `Reviews by @${profile.username}`);
 }
 
 export default async function ReviewsPage({
@@ -50,17 +52,19 @@ export default async function ReviewsPage({
       <ProfileSubHeader profile={profile} title="Reviews" active="reviews" />
 
       <div className="mt-8">
-        <FilterChips
-          label="Filter by type"
-          chips={[
-            { label: 'Everything', href: base, active: !kind },
-            ...KINDS.map((value) => ({
-              label: value === 'series' ? 'Series' : `${KIND_LABEL[value]}s`,
-              href: hrefWith(base, { kind: value }),
-              active: kind === value,
-            })),
-          ]}
-        />
+        <FilterRow clearHref={kind ? base : undefined}>
+          <ChoiceFilter
+            label="Type"
+            choices={[
+              { label: 'Everything', href: base, active: !kind },
+              ...KINDS.map((value) => ({
+                label: value === 'series' ? 'Series' : `${KIND_LABEL[value]}s`,
+                href: hrefWith(base, { kind: value }),
+                active: kind === value,
+              })),
+            ]}
+          />
+        </FilterRow>
       </div>
 
       <div className="mt-8 space-y-5">

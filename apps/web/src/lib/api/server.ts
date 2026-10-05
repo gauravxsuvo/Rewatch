@@ -11,7 +11,19 @@ import { ApiError, readJson, toApiError } from './errors';
  * (How the address is believed is `lib/api/edge.ts`.)
  */
 export async function apiServer<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const cookieHeader = (await cookies()).toString();
+  return call<T>(path, init, true);
+}
+
+/**
+ * The same call as nobody: no session is sent, so the answer is what any visitor, and any crawler,
+ * is shown. For pictures that are fetched by other sites (link previews) and may be cached by them.
+ */
+export async function apiPublic<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return call<T>(path, init, false);
+}
+
+async function call<T>(path: string, init: RequestInit, withSession: boolean): Promise<T> {
+  const cookieHeader = withSession ? (await cookies()).toString() : '';
   const incoming = await headers();
   const requestId = incoming.get('x-request-id');
   // Outside the try: a bad address is a setting to fix, not an API that is down.

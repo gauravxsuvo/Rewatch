@@ -115,6 +115,9 @@ export function normalizeMusicBrainz(
     .map((type) => (type ? FORMATS[type] : undefined))
     .filter((slug): slug is string => !!slug);
 
+  // A track has no cover of its own: it carries its album's, so a song looks right on its own page,
+  // in a diary and in a list.
+  const posterUrl = `https://coverartarchive.org/release-group/${group.id}/front-500`;
   const discs = release?.media ?? [];
   const multiDisc = discs.length > 1;
   const children = discs.flatMap((disc) =>
@@ -127,6 +130,7 @@ export function normalizeMusicBrainz(
         shortText(track.title) ?? shortText(track.recording?.title) ?? `Track ${track.position}`,
       releaseDate: released.date,
       releaseYear: released.year,
+      posterUrl,
       durationMs: positiveInt(track.length ?? track.recording?.length),
       genres: [],
       credits: normalizeArtistCredits(
@@ -144,7 +148,7 @@ export function normalizeMusicBrainz(
     releaseDate: released.date,
     releaseYear: released.year,
     status: 'released',
-    posterUrl: `https://coverartarchive.org/release-group/${group.id}/front-500`,
+    posterUrl,
     attributes: albumType ? { albumType } : {},
     genres: unique([...mapMusicBrainzGenres(group.genres ?? []), ...formats]),
     credits: albumCredits,

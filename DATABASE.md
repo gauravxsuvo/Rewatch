@@ -167,7 +167,7 @@ Source: `apps/api/src/db/schema/social.ts`, migration `0003_social.sql`.
 
 ### `user_profiles` ✅
 
-`user_id PK → users CASCADE`, `display_name` (≤50), `bio` (≤500), `pronouns` (≤30), `location` (≤60), `website_url` (≤200, `^https?://`), `avatar_key`, `banner_key`, `updated_at` (trigger). A missing row means "all empty".
+`user_id PK → users CASCADE`, `display_name` (≤50), `bio` (≤500), `pronouns` (≤30), `location` (≤60), `website_url` (≤200, `^https?://`), `socials` (jsonb object, `{ "instagram": "maya" }`: usernames by place, checked by `user_profiles_socials_check`; the link is built from the username when read, never stored; migration `0018_profile_socials`), `avatar_key`, `banner_key`, `updated_at` (trigger). A missing row means "all empty".
 
 ### `user_settings` ✅
 
@@ -473,6 +473,10 @@ One row per film: `import_id → imports CASCADE`, `position` (file order), `nam
 
 - `media_film_title_key_idx` and `media_film_original_title_key_idx`: expression indexes on `regexp_replace(lower(immutable_unaccent(title)), '[^a-z0-9]+', '', 'g')` for top-level films, so a title is found again with case, accents and punctuation set aside.
 - `diary_entries.source = 'import'` (allowed since Phase 5, and left out of the trending index) is now written.
+
+## 15c. Track artwork (migration `0017_track_artwork`)
+
+No new columns. A track has no cover of its own, so the importer now stores its album's cover URL in `media.poster_url` for each track, and the migration gives the tracks imported before that the same cover (`UPDATE media … FROM media album WHERE track.parent_id = album.id AND track.poster_url IS NULL`). Reads also fall back to the parent's cover for a track (`SUMMARY_COLUMNS` in `modules/media/repository.ts`), so a track whose album gets its art later is covered too.
 
 ## 16. Recap & Badges (Phase 16)
 

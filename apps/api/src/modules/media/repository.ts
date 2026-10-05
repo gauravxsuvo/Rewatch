@@ -11,10 +11,14 @@ import type {
 import { sql, type SQL } from 'drizzle-orm';
 import type { DbExecutor } from '../../db/client';
 
-/** Columns + joins for a media summary; `m` is the row, `p1`/`p2` its parent/grandparent. */
+/**
+ * Columns + joins for a media summary; `m` is the row, `p1`/`p2` its parent/grandparent.
+ * A track has no cover of its own and shows its album's.
+ */
 export const SUMMARY_COLUMNS = sql`
   m.id, m.kind, m.title, m.release_date::text AS release_date, m.release_year,
-  m.poster_url, m.position, p1.id AS parent_id,
+  coalesce(m.poster_url, CASE WHEN m.kind = 'track' THEN p1.poster_url END) AS poster_url,
+  m.position, p1.id AS parent_id,
   coalesce(p2.id, p1.id) AS root_id,
   CASE WHEN m.slug IS NOT NULL THEN m.kind WHEN p1.slug IS NOT NULL THEN p1.kind ELSE p2.kind END
     AS address_kind,

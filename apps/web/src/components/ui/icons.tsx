@@ -5,43 +5,62 @@ import {
   ArrowUp,
   Bell,
   Bookmark,
+  Briefcase,
+  Camera,
   Check,
   CircleCheck,
   ChevronDown,
   ChevronUp,
+  Clapperboard,
+  Cloud,
+  Code,
   Compass,
+  Disc3,
+  Download,
   Ellipsis,
+  ExternalLink,
   EyeOff,
   FileText,
   Flag,
   GripVertical,
+  Hash,
+  Headphones,
   Heart,
   House,
   Image,
   Info,
   LayoutGrid,
+  Link2,
   List,
   LogOut,
   Menu,
   MessageCircle,
   MessagesSquare,
   Moon,
+  Music,
+  Music2,
   NotebookText,
+  AtSign,
   Pencil,
   Plus,
   Repeat,
   Search,
   Settings,
+  Share2,
   Shield,
   Smile,
   Sparkles,
   Star,
+  SquarePlay,
   Sun,
   Trash2,
   TriangleAlert,
+  Tv,
   Upload,
   Users,
   X,
+  ZoomIn,
+  ZoomOut,
   type LucideIcon,
   type LucideProps,
 } from 'lucide-react';
@@ -129,6 +148,29 @@ export const StarGlyph = ({ className, ...props }: IconProps) => (
     {...props}
   />
 );
+
+/** Sharing and cropping */
+export const ShareIcon = icon(Share2);
+export const DownloadIcon = icon(Download);
+export const LinkIcon = icon(Link2);
+export const ZoomInIcon = icon(ZoomIn);
+export const ZoomOutIcon = icon(ZoomOut);
+export const MusicIcon = icon(Music);
+
+/** Socials: Lucide has no brand marks, so each place gets the glyph closest to what it is for. */
+export const SocialCameraIcon = icon(Camera);
+export const SocialAtIcon = icon(AtSign);
+export const SocialMusicIcon = icon(Music2);
+export const SocialVideoIcon = icon(SquarePlay);
+export const SocialStreamIcon = icon(Tv);
+export const SocialCloudIcon = icon(Cloud);
+export const SocialHashIcon = icon(Hash);
+export const SocialFilmIcon = icon(Clapperboard);
+export const SocialListenIcon = icon(Headphones);
+export const SocialRecordIcon = icon(Disc3);
+export const SocialWorkIcon = icon(Briefcase);
+export const SocialCodeIcon = icon(Code);
+export const ExternalLinkIcon = icon(ExternalLink);
 
 /** Files and results */
 export const UploadIcon = icon(Upload);

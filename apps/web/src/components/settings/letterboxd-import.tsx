@@ -13,6 +13,7 @@ import {
   UploadIcon,
 } from '@/components/ui/icons';
 import { Notice } from '@/components/ui/notice';
+import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import {
   FILE_KIND_LABEL,
@@ -257,22 +258,17 @@ export function LetterboxdImport({
                       ) : (
                         <label className="flex shrink-0 items-center gap-2 text-muted">
                           <span>This file is</span>
-                          <select
-                            value="choose"
-                            onChange={(event) =>
-                              setKind(index, event.target.value as FileKind | 'skip')
-                            }
-                            className="h-8 rounded-full bg-surface px-3 text-sm text-fg ring-1 ring-inset ring-line"
-                          >
-                            <option value="choose" disabled>
-                              Choose…
-                            </option>
-                            {UNKNOWN_CHOICES.map((choice) => (
-                              <option key={choice.kind} value={choice.kind}>
-                                {choice.label}
-                              </option>
-                            ))}
-                          </select>
+                          <Select
+                            size="sm"
+                            value={null}
+                            placeholder="Choose…"
+                            onChange={(value) => setKind(index, value)}
+                            className="min-w-36 text-fg"
+                            options={UNKNOWN_CHOICES.map((choice) => ({
+                              value: choice.kind,
+                              label: choice.label,
+                            }))}
+                          />
                         </label>
                       )}
                     </li>

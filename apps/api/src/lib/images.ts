@@ -30,7 +30,10 @@ const invalidImage = (message: string) => new AppError(400, SocialErrorCode.Inva
  */
 export async function processImage(input: Buffer, purpose: ImagePurpose): Promise<ProcessedImage> {
   if (input.length === 0) throw invalidImage('The file is empty');
-  if (input.length > IMAGE_MAX_BYTES) throw invalidImage('Images must be 5 MB or smaller');
+  const limit = IMAGE_MAX_BYTES[purpose];
+  if (input.length > limit) {
+    throw invalidImage(`A ${purpose} must be ${limit / (1024 * 1024)} MB or smaller`);
+  }
 
   let metadata: Metadata;
   try {

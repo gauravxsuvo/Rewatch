@@ -1,9 +1,11 @@
 import { BACKLOG_KINDS, BACKLOG_SORTS, type BacklogItem, type Page } from '@rewatch/contracts';
 import type { Metadata } from 'next';
+import { profileMetadata } from '@/lib/og-meta';
 import { single } from '@/components/media/media-route';
 import { ProfileSubHeader } from '@/components/profile/profile-tabs';
 import { BacklogList } from '@/components/tracking/backlog-list';
-import { FilterChips, hrefWith } from '@/components/tracking/filter-chips';
+import { hrefWith } from '@/components/tracking/filter-chips';
+import { ChoiceFilter, FilterRow } from '@/components/ui/choice-filter';
 import { apiServer } from '@/lib/api/server';
 import { orNotFound } from '@/lib/catalog';
 import { KIND_LABEL, profileHref } from '@/lib/media';
@@ -22,7 +24,7 @@ export async function generateMetadata({
   params,
 }: PageProps<'/u/[username]/backlog'>): Promise<Metadata> {
   const profile = await getProfile((await params).username);
-  return { title: `Backlog of @${profile.username}` };
+  return profileMetadata(profile, `Backlog of @${profile.username}`);
 }
 
 export default async function BacklogPage({
@@ -50,26 +52,29 @@ export default async function BacklogPage({
     <div className="mx-auto w-full max-w-4xl px-5 pb-24 pt-10 sm:px-8 sm:pt-14">
       <ProfileSubHeader profile={profile} title="Backlog" active="backlog" />
 
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <FilterChips
-          label="Filter by type"
-          chips={[
-            { label: 'Everything', href: hrefWith(base, { sort: sortParam }), active: !kind },
-            ...BACKLOG_KINDS.map((value) => ({
-              label: value === 'series' ? 'Series' : `${KIND_LABEL[value]}s`,
-              href: hrefWith(base, { kind: value, sort: sortParam }),
-              active: kind === value,
-            })),
-          ]}
-        />
-        <FilterChips
-          label="Sort"
-          chips={BACKLOG_SORTS.map((value) => ({
-            label: SORT_LABEL[value],
-            href: hrefWith(base, { kind, sort: value === 'position' ? undefined : value }),
-            active: sort === value,
-          }))}
-        />
+      <div className="mt-8">
+        <FilterRow clearHref={kind || sortParam ? base : undefined}>
+          <ChoiceFilter
+            label="Type"
+            choices={[
+              { label: 'Everything', href: hrefWith(base, { sort: sortParam }), active: !kind },
+              ...BACKLOG_KINDS.map((value) => ({
+                label: value === 'series' ? 'Series' : `${KIND_LABEL[value]}s`,
+                href: hrefWith(base, { kind: value, sort: sortParam }),
+                active: kind === value,
+              })),
+            ]}
+          />
+          <ChoiceFilter
+            label="Sort"
+            anyLabel={SORT_LABEL.position}
+            choices={BACKLOG_SORTS.map((value) => ({
+              label: SORT_LABEL[value],
+              href: hrefWith(base, { kind, sort: value === 'position' ? undefined : value }),
+              active: sort === value,
+            }))}
+          />
+        </FilterRow>
       </div>
 
       <div className="mt-8">

@@ -9,6 +9,7 @@ import type {
 import { beforeAll, describe, expect, it } from 'vitest';
 import { useTestApp } from './support/app';
 import { mediaId, seedCatalog } from './support/catalog';
+import { worksFor } from './support/works';
 
 const ctx = useTestApp();
 
@@ -169,6 +170,30 @@ describe('GET /v1/media/:id/children', () => {
     });
     await get(`/v1/media/${album}/children?cursor=bm90LWpzb24`, 400);
     await get(`/v1/media/${album}/children?limit=1000`, 400);
+  });
+
+  it('shows a track with its album cover when it has none of its own', async () => {
+    const { album, tracks } = await worksFor(ctx).album(2);
+    await sql('UPDATE media SET poster_url = $2 WHERE id = $1', [
+      album,
+      'https://art.example/a.jpg',
+    ]);
+
+    const children = await get<Page<MediaSummary>>(`/v1/media/${album}/children`);
+    expect(children.items.map((track) => track.posterUrl)).toEqual(
+      Array(2).fill('https://art.example/a.jpg'),
+    );
+    const track = await get<MediaDetail>(`/v1/media/${tracks[0]}`);
+    expect(track.posterUrl).toBe('https://art.example/a.jpg');
+
+    // A cover of its own wins.
+    await sql('UPDATE media SET poster_url = $2 WHERE id = $1', [
+      tracks[0],
+      'https://art.example/t.jpg',
+    ]);
+    expect((await get<MediaDetail>(`/v1/media/${tracks[0]}`)).posterUrl).toBe(
+      'https://art.example/t.jpg',
+    );
   });
 });
 

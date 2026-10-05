@@ -7,6 +7,7 @@ import { ReviewConversation } from '@/components/reviews/review-conversation';
 import { apiServer } from '@/lib/api/server';
 import { mediaHref, profileHref } from '@/lib/media';
 import { excerpt, reviewHref } from '@/lib/reviews';
+import { preview } from '@/lib/og-meta';
 import { getReview } from '@/lib/reviews-data';
 import { getViewer } from '@/lib/session';
 
@@ -22,7 +23,17 @@ export async function generateMetadata({
     review.body && !review.containsSpoilers
       ? excerpt(review.body, 180).text
       : `A review of ${review.media.title} on Rewatch.`;
-  return { title, description, openGraph: { title, description } };
+  return {
+    title,
+    description,
+    ...preview({
+      title,
+      description,
+      path: `/og/review/${review.id}`,
+      alt: `A review of ${review.media.title} by ${author} on Rewatch`,
+      type: 'article',
+    }),
+  };
 }
 
 export default async function ReviewPage({ params }: PageProps<'/u/[username]/review/[id]'>) {

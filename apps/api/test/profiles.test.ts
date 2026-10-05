@@ -81,6 +81,118 @@ describe('profile', () => {
     expect(cleared.json<Profile>()).toMatchObject({ pronouns: null, displayName: 'Ada' });
   });
 
+  it('clears a field sent as null, as a form that sends what it validated does', async () => {
+    const user = await signup(ctx().app);
+    await as(user).patch('/v1/me/profile', {
+      displayName: 'Ada',
+      bio: 'Hello',
+      pronouns: 'she/her',
+      location: 'London',
+      websiteUrl: 'https://ada.example.com',
+    });
+    const res = await as(user).patch('/v1/me/profile', {
+      displayName: null,
+      bio: null,
+      pronouns: null,
+      location: null,
+      websiteUrl: null,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json<Profile>()).toMatchObject({
+      displayName: null,
+      bio: null,
+      pronouns: null,
+      location: null,
+      websiteUrl: null,
+    });
+
+    // An empty website still clears it, and it never reads as an invalid input.
+    await as(user).patch('/v1/me/profile', { websiteUrl: 'ada.example.com' });
+    const empty = await as(user).patch('/v1/me/profile', { websiteUrl: '' });
+    expect(empty.statusCode, empty.body).toBe(200);
+    expect(empty.json<Profile>().websiteUrl).toBeNull();
+  });
+
+  it('keeps social links as usernames, builds the links, and replaces the whole set', async () => {
+    const user = await signup(ctx().app);
+    expect((await as(null).get(`/v1/users/${user.username}`)).json<Profile>().socials).toEqual([]);
+
+    const res = await as(user).patch('/v1/me/profile', {
+      socials: [
+        { platform: 'github', value: 'https://github.com/ada' },
+        { platform: 'instagram', value: '@ada.codes' },
+        { platform: 'mastodon', value: '@Ada@Mastodon.Social' },
+        { platform: 'letterboxd', value: 'letterboxd.com/adafilms/' },
+      ],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    // Listed in the order places are listed, whatever order they were sent in.
+    expect(res.json<Profile>().socials).toEqual([
+      { platform: 'instagram', handle: 'ada.codes', url: 'https://www.instagram.com/ada.codes' },
+      { platform: 'mastodon', handle: 'Ada@mastodon.social', url: 'https://mastodon.social/@Ada' },
+      { platform: 'letterboxd', handle: 'adafilms', url: 'https://letterboxd.com/adafilms' },
+      { platform: 'github', handle: 'ada', url: 'https://github.com/ada' },
+    ]);
+    // Public, so anyone sees them.
+    expect(
+      (await as(null).get(`/v1/users/${user.username}`))
+        .json<Profile>()
+        .socials.map((s) => s.platform),
+    ).toEqual(['instagram', 'mastodon', 'letterboxd', 'github']);
+
+    // A profile edit that leaves socials out leaves them alone; a new list replaces them all.
+    await as(user).patch('/v1/me/profile', { bio: 'Hi' });
+    expect((await as(user).get(`/v1/users/${user.username}`)).json<Profile>().socials).toHaveLength(
+      4,
+    );
+    const replaced = await as(user).patch('/v1/me/profile', {
+      socials: [{ platform: 'x', value: 'ada_l' }],
+    });
+    expect(replaced.json<Profile>().socials).toEqual([
+      { platform: 'x', handle: 'ada_l', url: 'https://x.com/ada_l' },
+    ]);
+    const none = await as(user).patch('/v1/me/profile', { socials: [] });
+    expect(none.json<Profile>().socials).toEqual([]);
+  });
+
+  it('refuses social links that are not what they say, and each place twice', async () => {
+    const user = await signup(ctx().app);
+    const bad: Array<{ socials: Array<{ platform: string; value: string }> }> = [
+      { socials: [{ platform: 'instagram', value: 'javascript:alert(1)' }] },
+      { socials: [{ platform: 'instagram', value: 'https://evil.example/ada' }] },
+      { socials: [{ platform: 'x', value: 'way_too_long_for_an_x_name' }] },
+      { socials: [{ platform: 'x', value: 'https://instagram.com/ada' }] },
+      { socials: [{ platform: 'bluesky', value: 'ada' }] },
+      { socials: [{ platform: 'mastodon', value: '@ada' }] },
+      { socials: [{ platform: 'myspace', value: 'ada' }] },
+      { socials: [{ platform: 'github', value: '' }] },
+      {
+        socials: [
+          { platform: 'github', value: 'ada' },
+          { platform: 'github', value: 'ada2' },
+        ],
+      },
+    ];
+    for (const payload of bad) {
+      const res = await as(user).patch('/v1/me/profile', payload);
+      expect(res.statusCode, JSON.stringify(payload)).toBe(400);
+      expect(res.json().error.code).toBe('validation_failed');
+    }
+  });
+
+  it('shows social links only to people who may see the profile details', async () => {
+    const owner = await signup(ctx().app);
+    await as(owner).patch('/v1/me/profile', { socials: [{ platform: 'github', value: 'ada' }] });
+    await as(owner).patch('/v1/me/settings', { profileVisibility: 'followers' });
+    const stranger = await signup(ctx().app);
+    const seen = (await as(stranger).get(`/v1/users/${owner.username}`)).json<Profile>();
+    expect(seen.access.details).toBe(false);
+    expect(seen.socials).toEqual([]);
+    expect(
+      (await as(owner).get(`/v1/users/${owner.username}`)).json<Profile>().socials,
+    ).toHaveLength(1);
+  });
+
   it('rejects dangerous or oversized input', async () => {
     const user = await signup(ctx().app);
     const bad = [
@@ -259,9 +371,41 @@ describe('avatar and banner uploads', () => {
 
     expect((await upload('{}', 'application/json')).statusCode).toBe(400);
     expect((await upload(await jpeg(100, 100), 'image/gif')).statusCode).toBe(415);
-    expect((await upload(Buffer.alloc(6 * 1024 * 1024), 'image/jpeg')).statusCode).toBe(413);
+    expect((await upload(Buffer.alloc(3 * 1024 * 1024), 'image/jpeg')).statusCode).toBe(413);
     // Nothing was stored for any rejected upload.
     expect(ctx().storage.objects.size).toBe(storedBefore);
+  });
+
+  it('allows a profile picture up to 1 MB and a banner up to 2 MB', async () => {
+    const user = await signup(ctx().app);
+    // Random noise does not compress, so these land between the two limits.
+    const noise = (width: number, height: number) =>
+      sharp({
+        create: {
+          width,
+          height,
+          channels: 3,
+          background: '#808080',
+          noise: { type: 'gaussian', mean: 128, sigma: 70 },
+        },
+      })
+        .jpeg({ quality: 92 })
+        .toBuffer();
+    const heavy = await noise(1400, 1400);
+    expect(heavy.length).toBeGreaterThan(1024 * 1024);
+    expect(heavy.length).toBeLessThan(2 * 1024 * 1024);
+
+    const avatar = await as(user).put('/v1/me/avatar', heavy, 'image/jpeg');
+    expect(avatar.statusCode).toBe(413);
+    const banner = await as(user).put('/v1/me/banner', heavy, 'image/jpeg');
+    expect(banner.statusCode, banner.body).toBe(200);
+
+    const tooHeavy = Buffer.alloc(2 * 1024 * 1024 + 1);
+    expect((await as(user).put('/v1/me/banner', tooHeavy, 'image/jpeg')).statusCode).toBe(413);
+
+    const light = await jpeg(900, 900);
+    expect(light.length).toBeLessThan(1024 * 1024);
+    expect((await as(user).put('/v1/me/avatar', light, 'image/jpeg')).statusCode).toBe(200);
   });
 
   it('requires a session and an allowed origin', async () => {

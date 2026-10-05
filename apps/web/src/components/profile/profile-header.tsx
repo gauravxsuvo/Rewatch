@@ -6,6 +6,7 @@ import { formatDate } from '@/lib/format';
 import { fileSrc, profileHref } from '@/lib/media';
 import { FollowButton } from './follow-button';
 import { ProfileMenu } from './profile-menu';
+import { ShareProfileButton } from './share-profile';
 
 function Count({ href, value, label }: { href: string | null; value: number; label: string }) {
   const content = (
@@ -78,17 +79,23 @@ export function ProfileHeader({ profile, signedIn }: { profile: Profile; signedI
         </div>
         <div className="flex items-center gap-2 pb-1">
           {self ? (
-            <ButtonLink href="/settings/profile" variant="secondary">
-              Edit profile
-            </ButtonLink>
+            <>
+              <ButtonLink href="/settings/profile" variant="secondary">
+                Edit profile
+              </ButtonLink>
+              <ShareProfileButton username={profile.username} self />
+            </>
           ) : (
             <>
               {profile.relationship?.blocking ? null : (
-                <FollowButton
-                  username={profile.username}
-                  initial={profile.relationship?.following ?? 'none'}
-                  signedIn={signedIn}
-                />
+                <>
+                  <FollowButton
+                    username={profile.username}
+                    initial={profile.relationship?.following ?? 'none'}
+                    signedIn={signedIn}
+                  />
+                  <ShareProfileButton username={profile.username} self={false} iconOnly />
+                </>
               )}
               {profile.relationship ? (
                 <ProfileMenu

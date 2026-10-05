@@ -1,11 +1,13 @@
 import {
   FAVOURITE_CATEGORIES,
   SocialErrorCode,
+  toSocialLinks,
   type FavouriteCategory,
   type FavouriteItem,
   type Favourites,
   type ImagePurpose,
   type Profile,
+  type SocialPlatform,
 } from '@rewatch/contracts';
 import type { Database, DbExecutor } from '../../db/client';
 import { AppError, notFound } from '../../lib/errors';
@@ -17,6 +19,11 @@ import type { MediaService } from '../media/service';
 import type { PeopleService } from '../people/service';
 import type { SocialService } from '../social/service';
 import { profilesRepository as repo, type ProfileFields } from './repository';
+
+/** A profile edit as it arrives: the places come as a list, and are stored as a map. */
+type ProfileUpdate = Omit<ProfileFields, 'socials'> & {
+  socials?: Array<{ platform: SocialPlatform; value: string }>;
+};
 
 const IMAGE_FOLDER: Record<ImagePurpose, string> = { avatar: 'avatars', banner: 'banners' };
 
@@ -97,6 +104,7 @@ export function createProfilesService({ db, storage, social, media, people }: Pr
       pronouns: details ? (profile?.pronouns ?? null) : null,
       location: details ? (profile?.location ?? null) : null,
       websiteUrl: details ? (profile?.websiteUrl ?? null) : null,
+      socials: details ? toSocialLinks(profile?.socials ?? {}) : [],
       joinedAt: new Date(user.created_at).toISOString(),
       isPrivate: view.settings.requireFollowApproval,
       counts,
@@ -116,8 +124,15 @@ export function createProfilesService({ db, storage, social, media, people }: Pr
   return {
     getProfile,
 
-    async updateProfile(viewer: Viewer, fields: ProfileFields): Promise<Profile> {
-      await repo.upsert(db, viewer.userId, fields);
+    async updateProfile(viewer: Viewer, update: ProfileUpdate): Promise<Profile> {
+      const { socials, ...fields } = update;
+      await repo.upsert(db, viewer.userId, {
+        ...fields,
+        // The whole set is replaced: a place that is left out is removed.
+        ...(socials
+          ? { socials: Object.fromEntries(socials.map((s) => [s.platform, s.value])) }
+          : {}),
+      });
       return getProfile(viewer, viewer.username);
     },
 
@@ -283,6 +298,7 @@ export function createProfilesService({ db, storage, social, media, people }: Pr
         pronouns: current?.pronouns ?? null,
         location: current?.location ?? null,
         websiteUrl: current?.websiteUrl ?? null,
+        socials: Object.keys(current?.socials ?? {}).join(', ') || null,
       };
       await repo.upsert(tx, userId, {
         displayName: null,
@@ -290,6 +306,7 @@ export function createProfilesService({ db, storage, social, media, people }: Pr
         pronouns: null,
         location: null,
         websiteUrl: null,
+        socials: {},
       });
       const files: string[] = [];
       for (const purpose of ['avatar', 'banner'] as const) {
