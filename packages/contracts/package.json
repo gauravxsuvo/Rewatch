@@ -1,6 +1,6 @@
 {
   "name": "@rewatch/contracts",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "private": true,
   "type": "module",
   "description": "API contracts (Zod schemas and inferred types) shared by the Rewatch API and clients.",
