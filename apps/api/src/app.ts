@@ -19,6 +19,7 @@ import type { JobQueue } from './jobs/types';
 import { createEmailSender, type EmailSender } from './lib/email/sender';
 import type { ObjectStorage } from './lib/storage';
 import { clientIpOf } from './lib/client-ip';
+import { unsupportedMediaType } from './lib/errors';
 import { sanitizeRequestId } from './lib/ids';
 import { authRoutes } from './modules/auth/routes';
 import { backlogRoutes } from './modules/backlog/routes';
@@ -123,6 +124,27 @@ export async function buildApp({
   // Mutations accept JSON only: text/plain is a CORS "simple" content type that a
   // cross-site form could send without a preflight.
   app.removeContentTypeParser('text/plain');
+  // A POST with nothing to send (sign out, follow, mute) can reach us as an empty chunked body
+  // with no Content-Type, when a hop on the way does not know the length in advance. Fastify takes
+  // that for a body of an unknown type and refuses it, which broke every such button at once. This
+  // catch-all gets exactly the requests no other parser claims: it lets an empty body with no type
+  // through, and refuses everything else (a type we do not parse, or bytes with no type) as before.
+  app.addContentTypeParser('*', (request, payload, done) => {
+    let settled = false;
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      done(error ?? null, undefined);
+    };
+    if (request.headers['content-type'] !== undefined) {
+      finish(unsupportedMediaType());
+      return;
+    }
+    // A listener on 'data' keeps the stream flowing, so what follows the first byte is drained.
+    payload.on('data', () => finish(unsupportedMediaType()));
+    payload.on('end', () => finish());
+    payload.on('error', (error) => finish(error));
+  });
 
   const services: Services = createServices({
     db: database.db,
