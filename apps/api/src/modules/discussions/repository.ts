@@ -481,23 +481,32 @@ export const discussionsRepository = {
 
   // ── Maintenance ────────────────────────────────────────────────────────────
 
-  /** Recomputes the vote and reply counters from the rows; returns how many were repaired. */
+  /**
+   * Recomputes the vote and reply counters from the rows; returns how many counters were wrong.
+   * One pass, so a discussion with both counters wrong is rewritten once (each rewrite also
+   * rewrites its index entries, which is where the time goes when many are wrong).
+   */
   async reconcile(db: DbExecutor): Promise<number> {
-    const votes = await db.execute(sql`
-      UPDATE discussions d SET vote_count = x.n
-      FROM (SELECT d2.id, count(v.discussion_id)::int AS n FROM discussions d2
-            LEFT JOIN discussion_votes v ON v.discussion_id = d2.id GROUP BY d2.id) x
-      WHERE d.id = x.id AND d.vote_count <> x.n
+    const result = await db.execute<{ repaired: number }>(sql`
+      WITH changed AS (
+        UPDATE discussions d SET vote_count = x.votes, reply_count = x.replies
+        FROM (
+          SELECT d2.id, d2.vote_count AS was_votes, d2.reply_count AS was_replies,
+                 coalesce(v.n, 0) AS votes, coalesce(r.n, 0) AS replies
+          FROM discussions d2
+          LEFT JOIN (SELECT discussion_id, count(*)::int AS n FROM discussion_votes
+                     GROUP BY discussion_id) v ON v.discussion_id = d2.id
+          LEFT JOIN (SELECT discussion_id, count(*)::int AS n FROM comments
+                     WHERE discussion_id IS NOT NULL AND deleted_at IS NULL
+                       AND moderation_state = 'visible'
+                     GROUP BY discussion_id) r ON r.discussion_id = d2.id
+        ) x
+        WHERE d.id = x.id AND (d.vote_count <> x.votes OR d.reply_count <> x.replies)
+        RETURNING (x.was_votes <> x.votes)::int + (x.was_replies <> x.replies)::int AS wrong
+      )
+      SELECT coalesce(sum(wrong), 0)::int AS repaired FROM changed
     `);
-    const replies = await db.execute(sql`
-      UPDATE discussions d SET reply_count = x.n
-      FROM (SELECT d2.id, count(c.id)::int AS n FROM discussions d2
-            LEFT JOIN comments c ON c.discussion_id = d2.id AND c.deleted_at IS NULL
-              AND c.moderation_state = 'visible'
-            GROUP BY d2.id) x
-      WHERE d.id = x.id AND d.reply_count <> x.n
-    `);
-    return (votes.rowCount ?? 0) + (replies.rowCount ?? 0);
+    return result.rows[0]?.repaired ?? 0;
   },
 
   /** Removes tombstones older than `days` (their replies and votes go with them). */

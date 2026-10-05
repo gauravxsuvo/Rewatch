@@ -28,6 +28,11 @@ export interface TestAppOptions {
   onRoute?: AppDependencies['onRoute'];
   /** Metadata providers (default: none, so tests never touch the network). */
   providers?: ProviderRegistry;
+  /**
+   * How long one database statement may run (default 15 s, the API's). For a test of work that
+   * runs in the background worker in production, which allows 120 s (`worker-runtime.ts`).
+   */
+  statementTimeoutMs?: number;
 }
 
 export const TEST_ORIGIN = 'http://localhost:3000';
@@ -58,7 +63,11 @@ export function useTestApp(options: TestAppOptions = {}): () => TestContext {
   beforeAll(async () => {
     databaseName = await createDatabaseFromTemplate();
     const config = testConfig(databaseUrl(databaseName), options.config);
-    const database = createDatabase({ url: config.database.url, poolMax: 5 });
+    const database = createDatabase({
+      url: config.database.url,
+      poolMax: 5,
+      statementTimeoutMs: options.statementTimeoutMs,
+    });
     const jobs = new InlineJobQueue();
     const mail = new MemoryEmailSender();
     const storage = new MemoryStorage();

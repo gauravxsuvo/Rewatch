@@ -11,7 +11,10 @@ import { explainer, flatten, scansOf, slowest, type Plan } from './support/expla
  * what the tables hold: 200 000 discussions (60 000 about one hot film), a thread of 20 000
  * replies and 3 000 people, every list served by its index and reading about one page of rows.
  */
-const ctx = useTestApp();
+// The nightly recount runs in the worker, whose statements may take 120 s; what the test judges is
+// its own time budget below, not the API's 15 s limit on one statement (which a slow shared
+// runner can pass in a single pass over every row without anything being wrong).
+const ctx = useTestApp({ statementTimeoutMs: 120_000 });
 const sql = sqlFor(ctx);
 const d = discussionsFor(ctx);
 const explain = explainer(ctx);
