@@ -148,6 +148,15 @@ describe('where artwork may be fetched from', () => {
     expect(isTrustedArtwork('http://image.tmdb.org/t/p/w500/a.jpg')).toBe(false);
   });
 
+  it('does not count our own uploads, so a profile picture skips the image optimiser', () => {
+    expect(
+      isTrustedArtwork('/api/v1/files/avatars/00000000-0000-4000-8000-000000000000.webp'),
+    ).toBe(false);
+    expect(
+      isTrustedArtwork('https://cdn.rewatch.cc/avatars/00000000-0000-4000-8000-000000000000.webp'),
+    ).toBe(false);
+  });
+
   it('refuses everything else, including look-alikes and private addresses', () => {
     expect(isTrustedArtwork('https://evil.example/archive.org')).toBe(false);
     expect(isTrustedArtwork('https://archive.org.evil.example/a.jpg')).toBe(false);

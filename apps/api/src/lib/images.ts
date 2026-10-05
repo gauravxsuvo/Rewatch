@@ -2,11 +2,18 @@ import { IMAGE_MAX_BYTES, SocialErrorCode, type ImagePurpose } from '@rewatch/co
 import sharp, { type Metadata } from 'sharp';
 import { AppError } from './errors';
 
-/** Output size per purpose (cover crop). */
+/**
+ * Output size per purpose (cover crop). An avatar is shown at 144 px at most (288 on a sharp
+ * screen) and drawn at 408 px on a share card, so 384 is sharp everywhere it appears and about
+ * half the bytes of 512. A banner stays wide enough for the 1200 px link preview.
+ */
 const TARGETS: Record<ImagePurpose, { width: number; height: number }> = {
-  avatar: { width: 512, height: 512 },
+  avatar: { width: 384, height: 384 },
   banner: { width: 1500, height: 500 },
 };
+
+/** 75 is the usual sweet spot for WebP: about a quarter smaller than 82 with no visible loss. */
+const WEBP_QUALITY = 75;
 
 /** Formats we accept, identified from the bytes, never from the Content-Type header. */
 const ACCEPTED_FORMATS = new Set(['jpeg', 'png', 'webp']);
@@ -59,7 +66,7 @@ export async function processImage(input: Buffer, purpose: ImagePurpose): Promis
     })
       .rotate() // apply EXIF orientation before the metadata is dropped
       .resize(target.width, target.height, { fit: 'cover', position: 'attention' })
-      .webp({ quality: 82 })
+      .webp({ quality: WEBP_QUALITY })
       .toBuffer({ resolveWithObject: true });
     return { body: data, contentType: 'image/webp', width: info.width, height: info.height };
   } catch {

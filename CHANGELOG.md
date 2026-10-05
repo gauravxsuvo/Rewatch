@@ -6,6 +6,24 @@ All notable changes to Rewatch are written down here, newest first. The format f
 the last one, and a change that breaks something the first. How a release is cut is in
 [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
+## [1.2.2] - 2026-10-05
+
+Profile pictures show up again when uploads are served from the CDN, and new pictures take about
+a third less space.
+
+### Fixed
+
+- **Profile pictures on the CDN.** A picture served from `cdn.rewatch.cc` was sent through the
+  image optimiser, which refuses a host it was not told about, so every avatar showed as initials.
+  Only catalog photos (films, series, albums, people) go through the optimiser now; a profile
+  picture is shown as it is.
+
+### Changed
+
+- **Smaller pictures.** A new avatar is saved at 384 by 384 (sharp at the 144 pixels it is shown
+  at, even on a sharp screen) and a new banner at the same size as before, both at WebP quality 75. That is about 12 KB and 42 KB instead of 24 KB and 58 KB, so pages with many faces load
+  faster. Pictures already saved are left as they are.
+
 ## [1.2.1] - 2026-10-05
 
 Opening Rewatch from a link in Instagram or WhatsApp now works for signing up and logging in,
