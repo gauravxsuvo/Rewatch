@@ -169,6 +169,16 @@ redirects `www` to the plain address itself once it receives it.
   WhatsApp pass it on, opens that way. The web server also redirects to https when Cloudflare
   says the visitor came over http (a redirect rule in `next.config.ts`), but the edge setting is
   the better place for it: it answers before the request ever reaches us.
+- **Caching → Cache Rules → one rule for covers.** Posters and album art go through
+  `/_next/image`, which Cloudflare does not cache on its own (it shows `DYNAMIC`), so every view
+  reaches the web container, and the container's own copy is lost on each deploy. Add a rule:
+  _URI Path starts with_ `/_next/image` → cache eligibility **Eligible for cache**, Edge TTL
+  **Ignore cache-control header and use this TTL: 30 days**. Cache Rules are included in the Free
+  plan. A fixed 30 days (not the origin's one year) keeps catalog images inside TMDB's limit of
+  6 months for caching its content. Check it: the second request for the same image shows
+  `cf-cache-status: HIT`. Only public artwork is served from that path (profile pictures and
+  banners are on the CDN, share cards are under `/share/`). Do not turn on _Cache Reserve_ or
+  an image-transformation add-on: those are the paid parts.
 - Search engines: add the site to Google Search Console and Bing Webmaster Tools and submit
   `https://rewatch.cc/sitemap.xml` ([the guide's SEO section](portways-hosting-guide.md)).
 

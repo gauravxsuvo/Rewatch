@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { MusicIcon } from '@/components/ui/icons';
 import { cn } from '@/lib/cn';
 import { artworkShape, hashIndex, KIND_LABEL } from '@/lib/media';
+import { isTrustedArtwork } from '@/lib/share';
 
 const TONES = [
   'bg-art-1',
@@ -173,8 +174,10 @@ export function Portrait({
           alt=""
           fill
           sizes="144px"
-          // Uploads are already resized WebP served from our own API.
-          unoptimized={src.startsWith('/')}
+          // Only catalog photos (TMDB and friends) go through the optimiser. A profile picture is
+          // already a resized WebP, on our API (`/api/v1/files/…`) or on the CDN, and the
+          // optimiser refuses a host it was not told about.
+          unoptimized={!isTrustedArtwork(src)}
           className="object-cover"
           onError={() => setFailed(true)}
         />

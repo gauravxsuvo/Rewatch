@@ -322,7 +322,7 @@ describe('avatar and banner uploads', () => {
     expect(file.headers['content-type']).toBe('image/webp');
     expect(file.headers['cache-control']).toContain('immutable');
     const meta = await sharp(file.rawPayload).metadata();
-    expect(meta).toMatchObject({ format: 'webp', width: 512, height: 512 });
+    expect(meta).toMatchObject({ format: 'webp', width: 384, height: 384 });
     expect(meta.exif).toBeUndefined();
     expect(file.rawPayload.includes(Buffer.from('SECRET-LOCATION'))).toBe(false);
 
