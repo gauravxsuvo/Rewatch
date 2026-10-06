@@ -6,6 +6,47 @@ All notable changes to Rewatch are written down here, newest first. The format f
 the last one, and a change that breaks something the first. How a release is cut is in
 [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
+## [1.3.0] - 2026-10-07
+
+Filter by language, age rating and explicit lyrics, see where a film or an album can be watched or
+heard, and find songs and artists from search.
+
+### Added
+
+- **Language, age rating and lyrics filters.** Browse, and the Films and series and Songs tabs of
+  Search, have a Language menu and a Rating menu. Pick several age ratings at once; R also holds
+  TV-MA. The Rating menu also has a Lyrics choice for explicit or clean songs and albums. Films,
+  series and albums show their rating or an explicit badge, and explicit songs get an "E" in a
+  tracklist. A work with no known rating is left out when you filter by age, so a filter never
+  promises more than it knows.
+- **Where to watch and listen.** A work's page has a card. For films and series it lists where to
+  stream, rent or buy in your country, with a country picker. For anime it links to the services
+  that stream it. For albums and songs it links straight to Apple Music and Deezer, and to
+  Spotify and others where they can be found; the rest are search links, labelled as searches.
+  It is not a promise that a title is there, and the card says so. It shows a short credit to
+  JustWatch, which TMDB's terms ask for.
+- **Songs and artists in search.** Search has Songs and Artists groups, and music is found by the
+  name of its artist. Press Enter in the search box to open "See all results". One letter is
+  enough to search.
+- **A brand page.** `/brand` holds the logo kit, colours, type and voice, with files to download.
+  It is not linked anywhere; search for it or open the link. In the kit the logo is the name,
+  "rewatch.", and the two-poster mark is the favicon and app icon.
+
+### Changed
+
+- Albums and songs remember their barcode and ISRC from MusicBrainz, which is how a service finds
+  exactly the same work.
+
+### Upgrading
+
+- A migration (0019) runs when the API starts.
+- Works imported before this release have no rating, language or lyrics marking until they are
+  refreshed. Run `npm run db:backfill-facts` once (add `-- --codes` for barcodes and ISRCs). New
+  imports and the monthly refresh fill them in by themselves.
+- Optional settings for more direct music links: `SPOTIFY_CLIENT_ID` with
+  `SPOTIFY_CLIENT_SECRET`, and `SONGLINK_API_KEY`. Nothing breaks without them. See
+  ENVIRONMENT.md.
+
 ## [1.2.3] - 2026-10-05
 
 Log out, like, save, vote and the other one-click buttons work again.

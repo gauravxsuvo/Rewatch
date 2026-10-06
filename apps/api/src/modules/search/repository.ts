@@ -132,6 +132,13 @@ export type ReviewHitRow = {
  */
 const statsOf = sql.raw('coalesce(m.parent_id, m.id)');
 
+/**
+ * What settles works of equal score. The songs of one album keep the album's order (ids made in
+ * the same millisecond are in no useful order), and the rest fall back to the id so a page is
+ * always the same page.
+ */
+const TIE_BREAK = sql.raw('m.parent_id, coalesce(m.disc_number, 1), m.position, m.id');
+
 /** The most works whose credited artists are looked up for one search. */
 const CREDITED_MAX = 1000;
 
@@ -238,7 +245,7 @@ export const searchRepository = {
         LEFT JOIN unnest(${ids}, ${weights}) AS cr(media_id, weight) ON cr.media_id = m.id
         WHERE ${VISIBLE} AND ${kinds} ${narrowed}
           AND (${matching(strict, sql`m.search_vector`, folded, terms)} OR m.id = ANY(${ids}))
-        ORDER BY score DESC, m.id
+        ORDER BY score DESC, ${TIE_BREAK}
         LIMIT ${window.limit + 1} OFFSET ${window.offset}
       )`
         : sql`
@@ -248,14 +255,14 @@ export const searchRepository = {
         LEFT JOIN media_stats st ON st.media_id = ${statsOf}
         WHERE ${VISIBLE} AND ${kinds} ${narrowed}
           AND ${matching(strict, sql`m.search_vector`, folded, terms)}
-        ORDER BY score DESC, m.id
+        ORDER BY score DESC, ${TIE_BREAK}
         LIMIT ${window.limit + 1} OFFSET ${window.offset}
       )`;
     const result = await db.execute<SummaryRow>(sql`
       ${hits}
       SELECT ${SUMMARY_COLUMNS}
       FROM hits h JOIN media m ON m.id = h.id ${SUMMARY_JOINS}
-      ORDER BY h.score DESC, m.id
+      ORDER BY h.score DESC, ${TIE_BREAK}
     `);
     return result.rows;
   },

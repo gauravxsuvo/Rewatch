@@ -324,6 +324,22 @@ describe('search: songs', () => {
     expect((await find(null, `VOSS ${w}`)).songs.map((song) => song.id)).toHaveLength(3);
   });
 
+  it("keeps the songs of one album in the album's order when they rank the same", async () => {
+    const w = word('refrain');
+    const singer = await works.person(`${w} Lund`);
+    // The same title, so that nothing but the order of the album can tell them apart.
+    const album = await songsNamed('Interlude', 'Interlude', 'Interlude');
+    for (const track of album.tracks) await works.credit(track, singer, 'artist');
+    // Put the songs out of order by id: the album's own order is what counts.
+    await sql(`UPDATE media SET position = 90 WHERE id = $1`, [album.tracks[0]]);
+    await sql(`UPDATE media SET position = 91 WHERE id = $1`, [album.tracks[1]]);
+    await sql(`UPDATE media SET position = 1 WHERE id = $1`, [album.tracks[2]]);
+    await sql(`UPDATE media SET position = 2 WHERE id = $1`, [album.tracks[0]]);
+    await sql(`UPDATE media SET position = 3 WHERE id = $1`, [album.tracks[1]]);
+    const found = (await find(null, `${w} lund`)).songs.map((song) => song.id);
+    expect(found).toEqual([album.tracks[2], album.tracks[0], album.tracks[1]]);
+  });
+
   it('puts a song with the title above a song only credited to the name', async () => {
     const w = word('anthem');
     const band = await works.person(`${w} Band`);
