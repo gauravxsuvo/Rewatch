@@ -1,7 +1,8 @@
 import type { ImportableKind } from '@rewatch/contracts';
 import { mapMusicBrainzGenres, unique } from '../genre-map';
 import type { ProviderHttpClient } from '../http';
-import { countryCodes, parseDate, positiveInt, shortText } from '../normalize';
+import { countryCodes, languageFromIso3, parseDate, positiveInt, shortText } from '../normalize';
+import type { AlbumEnricher } from './itunes';
 import {
   ProviderError,
   type MediaProvider,
@@ -36,6 +37,10 @@ export interface MbReleaseGroup {
 
 export interface MbRelease {
   id: string;
+  /** The barcode (UPC or EAN) the release is sold under: how a service finds the same album. */
+  barcode?: string | null;
+  /** The language the release is sung or written in (ISO 639-3), when it says. */
+  'text-representation'?: { language?: string | null };
   media?: Array<{
     position: number;
     tracks?: Array<{
@@ -47,6 +52,8 @@ export interface MbRelease {
         id: string;
         title?: string;
         length?: number | null;
+        /** The recording's ISRC codes: how a service finds the same song. */
+        isrcs?: string[];
         'artist-credit'?: MbArtistCredit[];
       };
       'artist-credit'?: MbArtistCredit[];
@@ -61,6 +68,12 @@ const FORMATS: Record<string, string> = {
   Live: 'live',
   Compilation: 'compilation',
 };
+
+/** The first well-formed ISRC of a recording, as the song's attribute. */
+function isrcOf(isrcs: string[] | undefined): { isrc: string } | undefined {
+  const isrc = (isrcs ?? []).find((code) => /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test(code));
+  return isrc ? { isrc } : undefined;
+}
 
 function artist(credit: MbArtistCredit): NormalizedPerson {
   return {
@@ -109,6 +122,7 @@ export function normalizeMusicBrainz(
   release: MbRelease | null,
 ): NormalizedMedia {
   const released = parseDate(group['first-release-date']);
+  const language = languageFromIso3(release?.['text-representation']?.language);
   const albumCredits = normalizeArtistCredits(group['artist-credit']);
   const albumType = group['primary-type'] ?? null;
   const formats = [albumType, ...(group['secondary-types'] ?? [])]
@@ -130,8 +144,10 @@ export function normalizeMusicBrainz(
         shortText(track.title) ?? shortText(track.recording?.title) ?? `Track ${track.position}`,
       releaseDate: released.date,
       releaseYear: released.year,
+      originalLanguage: language,
       posterUrl,
       durationMs: positiveInt(track.length ?? track.recording?.length),
+      attributes: isrcOf(track.recording?.isrcs),
       genres: [],
       credits: normalizeArtistCredits(
         track['artist-credit'] ?? track.recording?.['artist-credit'] ?? group['artist-credit'],
@@ -148,8 +164,12 @@ export function normalizeMusicBrainz(
     releaseDate: released.date,
     releaseYear: released.year,
     status: 'released',
+    originalLanguage: language,
     posterUrl,
-    attributes: albumType ? { albumType } : {},
+    attributes: {
+      ...(albumType ? { albumType } : {}),
+      ...(/^\d{8,14}$/.test(release?.barcode ?? '') ? { barcode: release!.barcode! } : {}),
+    },
     genres: unique([...mapMusicBrainzGenres(group.genres ?? []), ...formats]),
     credits: albumCredits,
     children,
@@ -256,7 +276,11 @@ export class MusicBrainzProvider implements MediaProvider {
   readonly id = 'musicbrainz' as const;
   readonly kinds = ['album'] as const;
 
-  constructor(private readonly http: ProviderHttpClient) {}
+  /** `enrich` adds what MusicBrainz does not know (lyrics marking, store ids); it never fails an import. */
+  constructor(
+    private readonly http: ProviderHttpClient,
+    private readonly enrich?: AlbumEnricher,
+  ) {}
 
   async search(kind: ImportableKind, query: string, limit: number): Promise<ProviderHit[]> {
     if (kind !== 'album') {
@@ -304,10 +328,11 @@ export class MusicBrainzProvider implements MediaProvider {
     const releaseId = pickRelease(group);
     const release = releaseId
       ? await this.http.getJson<MbRelease>(`/ws/2/release/${releaseId}`, {
-          inc: 'recordings+artist-credits',
+          inc: 'recordings+artist-credits+isrcs',
           fmt: 'json',
         })
       : null;
-    return normalizeMusicBrainz(group, release);
+    const album = normalizeMusicBrainz(group, release);
+    return this.enrich ? this.enrich(album) : album;
   }
 }

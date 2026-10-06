@@ -254,7 +254,19 @@ describe('loadConfig', () => {
   });
 
   it('enables the offline fixture provider by default', () => {
-    expect(loadConfig(base).catalog).toEqual({ providers: ['fixture'] });
+    expect(loadConfig(base).catalog).toMatchObject({ providers: ['fixture'], musicLinks: false });
+  });
+
+  it('takes the Spotify app credentials only as a pair', () => {
+    expect(loadConfig(base).catalog.spotify).toBeUndefined();
+    expect(
+      loadConfig({ ...base, SPOTIFY_CLIENT_ID: 'id', SPOTIFY_CLIENT_SECRET: 'secret' }).catalog
+        .spotify,
+    ).toEqual({ clientId: 'id', clientSecret: 'secret' });
+    expect(() => loadConfig({ ...base, SPOTIFY_CLIENT_ID: 'id' })).toThrow(/SPOTIFY_CLIENT_SECRET/);
+    expect(() => loadConfig({ ...base, SPOTIFY_CLIENT_SECRET: 'secret' })).toThrow(
+      /SPOTIFY_CLIENT_ID/,
+    );
   });
 
   it('requires credentials for network providers and rejects unknown ones', () => {

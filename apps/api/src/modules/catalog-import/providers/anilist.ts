@@ -16,7 +16,11 @@ import {
   type NormalizedMedia,
   type NormalizedRelation,
   type ProviderHit,
+  type StreamingLink,
 } from '../types';
+
+/** The language an anime is made in, by the country AniList says it comes from. */
+const ANIME_LANGUAGE: Record<string, string> = { JP: 'ja', CN: 'zh', TW: 'zh', KR: 'ko' };
 
 type DateParts = { year?: number | null; month?: number | null; day?: number | null } | null;
 
@@ -66,6 +70,34 @@ query ($id: Int) {
     relations { edges { relationType node { id type } } }
   }
 }`;
+
+export const ANILIST_LINKS_QUERY = `
+query ($id: Int) {
+  Media(id: $id, type: ANIME) {
+    externalLinks { site url type isDisabled icon }
+  }
+}`;
+
+interface AniListLink {
+  site?: string | null;
+  url?: string | null;
+  type?: string | null;
+  isDisabled?: boolean | null;
+  icon?: string | null;
+}
+
+/** The streaming sites among an anime's links (the others are its homepage, social accounts…). */
+export function normalizeStreamingLinks(links: AniListLink[] | null | undefined): StreamingLink[] {
+  const seen = new Set<string>();
+  return (links ?? []).flatMap<StreamingLink>((link) => {
+    const site = shortText(link.site, 100);
+    const url = shortText(link.url, 500);
+    if (link.type !== 'STREAMING' || link.isDisabled || !site || !url) return [];
+    if (!/^https?:\/\//i.test(url) || seen.has(site)) return [];
+    seen.add(site);
+    return [{ site, url, icon: link.icon ?? null }];
+  });
+}
 
 export const ANILIST_SEARCH_QUERY = `
 query ($search: String, $perPage: Int) {
@@ -251,7 +283,7 @@ export function normalizeAniList(media: AniListMedia): NormalizedMedia {
     endDate: isFilm ? null : ended.date,
     runtimeMinutes: minutes,
     status: media.status ? (STATUS[media.status] ?? null) : null,
-    originalLanguage: media.countryOfOrigin === 'JP' ? 'ja' : null,
+    originalLanguage: ANIME_LANGUAGE[media.countryOfOrigin ?? ''] ?? null,
     countries: countryCodes([media.countryOfOrigin]),
     posterUrl: media.coverImage?.extraLarge ?? media.coverImage?.large ?? null,
     backdropUrl: media.bannerImage ?? null,
@@ -281,6 +313,16 @@ export class AniListProvider implements MediaProvider {
       variables: { search: query, perPage: Math.min(limit * 2, 25) },
     });
     return normalizeAniListSearch(kind, response.data?.Page?.media ?? [], limit);
+  }
+
+  async fetchStreamingLinks(_kind: ImportableKind, externalId: string): Promise<StreamingLink[]> {
+    if (!/^\d+$/.test(externalId)) {
+      throw new ProviderError(this.id, 'not_found', `invalid AniList id ${externalId}`);
+    }
+    const response = await this.http.postJson<{
+      data?: { Media?: { externalLinks?: AniListLink[] | null } | null };
+    }>('/', { query: ANILIST_LINKS_QUERY, variables: { id: Number(externalId) } });
+    return normalizeStreamingLinks(response.data?.Media?.externalLinks);
   }
 
   async fetchMedia(kind: ImportableKind, externalId: string): Promise<NormalizedMedia> {

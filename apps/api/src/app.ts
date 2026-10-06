@@ -38,6 +38,8 @@ import { tasteRoutes } from './modules/taste/routes';
 import { moodsRoutes } from './modules/moods/routes';
 import { recommendationsRoutes } from './modules/recommendations/routes';
 import { healthRoutes } from './modules/health/routes';
+import { availabilityRoutes } from './modules/availability/routes';
+import type { AvailabilitySources } from './modules/availability/service';
 import { mediaRoutes } from './modules/media/routes';
 import { moderationRoutes } from './modules/moderation/routes';
 import { notificationRoutes } from './modules/notifications/routes';
@@ -63,6 +65,8 @@ export interface AppDependencies {
   email?: EmailSender;
   /** Metadata providers; defaults to those enabled by config (tests inject fakes). */
   providers?: ProviderRegistry;
+  /** Where films are streamed and albums heard; defaults to what the providers and config offer (tests inject fakes). */
+  availabilitySources?: AvailabilitySources;
   /** Uploaded files; defaults to local disk (tests pass an in-memory store). */
   storage?: ObjectStorage;
   /** Override logger settings (tests pass `false`). */
@@ -81,6 +85,7 @@ export async function buildApp({
   jobs,
   email,
   providers,
+  availabilitySources,
   storage,
   logger,
   configure,
@@ -152,6 +157,7 @@ export async function buildApp({
     jobs,
     email: email ?? createEmailSender(config.email, app.log),
     providers,
+    availabilitySources,
     storage,
     log: app.log,
   });
@@ -199,6 +205,7 @@ export async function buildApp({
       await v1.register(authRoutes);
       await v1.register(usersRoutes);
       await v1.register(mediaRoutes);
+      await v1.register(availabilityRoutes);
       await v1.register(peopleRoutes);
       await v1.register(searchRoutes);
       await v1.register(discoveryRoutes);

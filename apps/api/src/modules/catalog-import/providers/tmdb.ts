@@ -1,7 +1,8 @@
-import type { CreditRole, ImportableKind, MediaStatus } from '@rewatch/contracts';
+import type { ContentRating, CreditRole, ImportableKind, MediaStatus } from '@rewatch/contracts';
 import { mapTmdbGenres, unique } from '../genre-map';
 import type { ProviderHttpClient } from '../http';
 import {
+  contentRating,
   countryCodes,
   languageCode,
   parseDate,
@@ -17,6 +18,8 @@ import {
   type NormalizedMedia,
   type NormalizedPerson,
   type ProviderHit,
+  type WatchProvider,
+  type WatchProviders,
 } from '../types';
 
 // ── Response shapes (only the fields Rewatch reads) ─────────────────────────────
@@ -62,6 +65,13 @@ export interface TmdbMovie {
   imdb_id?: string | null;
   credits?: TmdbCredits;
   external_ids?: { imdb_id?: string | null };
+  /** Per country, each release with its certification (`type` 3 is the theatrical release). */
+  release_dates?: {
+    results?: Array<{
+      iso_3166_1: string;
+      release_dates?: Array<{ certification?: string | null; type?: number }>;
+    }>;
+  };
 }
 
 export interface TmdbSeries {
@@ -86,6 +96,8 @@ export interface TmdbSeries {
   seasons?: Array<{ season_number: number }>;
   credits?: TmdbCredits;
   external_ids?: { imdb_id?: string | null };
+  /** Per country, the certification of the series. */
+  content_ratings?: { results?: Array<{ iso_3166_1: string; rating?: string | null }> };
 }
 
 export interface TmdbSeason {
@@ -177,6 +189,28 @@ function genresFor(genres: TmdbGenre[] | undefined, language: string | null): st
   return unique(slugs);
 }
 
+/** The country whose certifications the catalog keeps. */
+const CERTIFICATION_COUNTRY = 'US';
+
+/** The certification of a film: the theatrical release's when it has one, else the first given. */
+export function movieCertification(movie: TmdbMovie): ContentRating | null {
+  const dates =
+    movie.release_dates?.results?.find((entry) => entry.iso_3166_1 === CERTIFICATION_COUNTRY)
+      ?.release_dates ?? [];
+  const rated = dates.filter((date) => contentRating(date.certification) !== null);
+  const chosen =
+    rated.find((date) => date.type === 3) ?? rated.find((date) => date.type === 2) ?? rated[0];
+  return contentRating(chosen?.certification);
+}
+
+/** The certification of a series. */
+export function seriesCertification(series: TmdbSeries): ContentRating | null {
+  const entry = series.content_ratings?.results?.find(
+    (result) => result.iso_3166_1 === CERTIFICATION_COUNTRY,
+  );
+  return contentRating(entry?.rating);
+}
+
 function imdbRef(id: string | null | undefined): ExternalRef[] {
   return id && /^tt\d+$/.test(id) ? [{ namespace: 'imdb', id }] : [];
 }
@@ -207,6 +241,7 @@ export function normalizeTmdbMovie(movie: TmdbMovie): NormalizedMedia {
     posterUrl: image(movie.poster_path, 'w500'),
     backdropUrl: image(movie.backdrop_path, 'w1280'),
     isAdult: movie.adult === true,
+    contentRating: movieCertification(movie),
     genres: genresFor(movie.genres, language),
     credits: normalizeCredits(movie.credits),
     children: [],
@@ -286,6 +321,7 @@ export function normalizeTmdbSeries(series: TmdbSeries, seasons: TmdbSeason[]): 
     backdropUrl: image(series.backdrop_path, 'w1280'),
     attributes: network ? { network } : {},
     isAdult: series.adult === true,
+    contentRating: seriesCertification(series),
     genres: unique(genres),
     credits: [...creators, ...normalizeCredits(series.credits)],
     children: seasons
@@ -334,6 +370,67 @@ export function normalizeTmdbSearch(
     .slice(0, limit);
 }
 
+// ── Where to watch ───────────────────────────────────────────────────────────
+
+interface TmdbWatchEntry {
+  provider_id: number;
+  provider_name: string;
+  logo_path?: string | null;
+  display_priority?: number;
+}
+
+interface TmdbWatchResponse {
+  results?: Record<
+    string,
+    {
+      link?: string;
+      flatrate?: TmdbWatchEntry[];
+      free?: TmdbWatchEntry[];
+      ads?: TmdbWatchEntry[];
+      rent?: TmdbWatchEntry[];
+      buy?: TmdbWatchEntry[];
+    }
+  >;
+}
+
+/** The most services of one kind kept for a country: the long tail is not worth a row each. */
+const MAX_PROVIDERS = 12;
+
+function watchList(entries: TmdbWatchEntry[] | undefined): WatchProvider[] {
+  const seen = new Set<number>();
+  return (entries ?? [])
+    .slice()
+    .sort((a, b) => (a.display_priority ?? 999) - (b.display_priority ?? 999))
+    .flatMap<WatchProvider>((entry) => {
+      const name = shortText(entry.provider_name, 100);
+      if (!name || !Number.isInteger(entry.provider_id) || seen.has(entry.provider_id)) return [];
+      seen.add(entry.provider_id);
+      return [{ id: String(entry.provider_id), name, logoPath: entry.logo_path ?? null }];
+    })
+    .slice(0, MAX_PROVIDERS);
+}
+
+/** TMDB's watch-provider answer in our shape: by country, the services that offer the title. */
+export function normalizeWatchProviders(response: TmdbWatchResponse): WatchProviders {
+  const result: WatchProviders = {};
+  for (const [country, entry] of Object.entries(response.results ?? {})) {
+    if (!/^[A-Z]{2}$/.test(country)) continue;
+    const offers = {
+      link: shortText(entry.link, 500),
+      stream: watchList(entry.flatrate),
+      // Free to watch, with ads or without, is one choice to a viewer.
+      free: watchList([...(entry.free ?? []), ...(entry.ads ?? [])]),
+      rent: watchList(entry.rent),
+      buy: watchList(entry.buy),
+    };
+    if (offers.stream.length + offers.free.length + offers.rent.length + offers.buy.length === 0) {
+      continue;
+    }
+    result[country] = offers;
+  }
+  return result;
+}
+
 // ── Provider ─────────────────────────────────────────────────────────────────
 
 export class TmdbProvider implements MediaProvider {
@@ -362,18 +459,31 @@ export class TmdbProvider implements MediaProvider {
     return normalizeTmdbSearch(kind, response, limit);
   }
 
+  async fetchWatchProviders(kind: ImportableKind, externalId: string): Promise<WatchProviders> {
+    if (!/^\d+$/.test(externalId) || (kind !== 'film' && kind !== 'series')) {
+      throw new ProviderError(this.id, 'not_found', `no watch providers for ${kind} ${externalId}`);
+    }
+    const response = await this.http.getJson<TmdbWatchResponse>(
+      `/3/${kind === 'film' ? 'movie' : 'tv'}/${externalId}/watch/providers`,
+    );
+    return normalizeWatchProviders(response);
+  }
+
   async fetchMedia(kind: ImportableKind, externalId: string): Promise<NormalizedMedia> {
     if (!/^\d+$/.test(externalId)) {
       throw new ProviderError(this.id, 'not_found', `invalid TMDB id ${externalId}`);
     }
-    const append = { append_to_response: 'credits,external_ids' };
     if (kind === 'film') {
       return normalizeTmdbMovie(
-        await this.http.getJson<TmdbMovie>(`/3/movie/${externalId}`, append),
+        await this.http.getJson<TmdbMovie>(`/3/movie/${externalId}`, {
+          append_to_response: 'credits,external_ids,release_dates',
+        }),
       );
     }
     if (kind === 'series') {
-      const series = await this.http.getJson<TmdbSeries>(`/3/tv/${externalId}`, append);
+      const series = await this.http.getJson<TmdbSeries>(`/3/tv/${externalId}`, {
+        append_to_response: 'credits,external_ids,content_ratings',
+      });
       const numbers = (series.seasons ?? [])
         .map((season) => season.season_number)
         .slice(0, MAX_SEASONS);

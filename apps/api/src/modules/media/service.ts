@@ -1,7 +1,9 @@
 import {
   CREDIT_ROLES,
+  SLUGGED_KINDS,
   type CreditGroups,
   type GenreList,
+  type LanguageList,
   type MediaDetail,
   type MediaSort,
   type MediaSummary,
@@ -16,7 +18,12 @@ import { isUuid } from '../../lib/ids';
 import { parseSearch } from '../search/query';
 import { searchRepository } from '../search/repository';
 import { bylineFor, toExternalLinks, toSummary } from './presenters';
-import { mediaRepository as repo, type BylineCreditRow, type SummaryRow } from './repository';
+import {
+  mediaRepository as repo,
+  type BylineCreditRow,
+  type FactsFilter,
+  type SummaryRow,
+} from './repository';
 
 const CREDITS_PER_ROLE = 100;
 const SEARCH_LIMIT_MAX = 50;
@@ -82,6 +89,7 @@ export function createMediaService({ db }: { db: DbExecutor }) {
       durationMs: row.duration_ms,
       status: row.status,
       originalLanguage: row.original_language,
+      contentRating: row.content_rating,
       countries: row.countries,
       backdropUrl: row.backdrop_url,
       discNumber: row.disc_number,
@@ -185,7 +193,7 @@ export function createMediaService({ db }: { db: DbExecutor }) {
         q?: string;
         sort?: MediaSort;
         decade?: number;
-      },
+      } & FactsFilter,
       page: { limit: number; cursor?: string },
     ): Promise<Page<MediaSummary>> {
       if (query.q !== undefined) {
@@ -195,7 +203,15 @@ export function createMediaService({ db }: { db: DbExecutor }) {
         const rows = await searchRepository.works(
           db,
           terms,
-          { kind: query.kind, genre: query.genre },
+          // A picker offers every kind, songs too (the search page keeps them to their own tab).
+          {
+            kind: query.kind,
+            kinds: SLUGGED_KINDS,
+            genre: query.genre,
+            language: query.language,
+            rated: query.rated,
+            explicit: query.explicit,
+          },
           { offset: 0, limit: Math.min(page.limit, SEARCH_LIMIT_MAX) },
         );
         return { items: await present(rows.slice(0, SEARCH_LIMIT_MAX)), nextCursor: null };
@@ -234,6 +250,10 @@ export function createMediaService({ db }: { db: DbExecutor }) {
       const rows = await repo.summariesByIds(db, ids);
       const byId = new Map(rows.map((row) => [row.id, row]));
       return present(ids.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])));
+    },
+
+    async languages(kind: SluggedKind | undefined): Promise<LanguageList> {
+      return { items: await repo.languageList(db, kind) };
     },
 
     async genres(kind: SluggedKind | undefined): Promise<GenreList> {

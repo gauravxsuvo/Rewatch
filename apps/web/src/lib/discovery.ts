@@ -1,4 +1,5 @@
 import type { ExploreKind, MediaSort, WorkSection } from '@rewatch/contracts';
+import { factParams, type Facts } from './facts';
 
 export const EXPLORE_KIND_LABEL: Record<ExploreKind | 'all', string> = {
   all: 'Everything',
@@ -71,7 +72,7 @@ export function ratingLine(average: number | null, count: number): string | null
 }
 
 /** What the Browse page is filtered by (all of it lives in the address). */
-export interface BrowseFilters {
+export interface BrowseFilters extends Facts {
   kind?: string;
   genre?: string;
   sort?: MediaSort;
@@ -81,8 +82,12 @@ export interface BrowseFilters {
 
 /** The Browse address for a set of filters; unset ones are left out. */
 export function browseHref(filters: BrowseFilters): string {
+  const { language, rated, explicit, ...rest } = filters;
   const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(filters)) {
+  for (const [key, value] of Object.entries({
+    ...rest,
+    ...factParams({ language, rated, explicit }),
+  })) {
     if (value !== undefined && value !== '') query.set(key, String(value));
   }
   const string = query.toString();

@@ -2,6 +2,8 @@
  * Small pure helpers shared by providers and the importer.
  */
 
+import { CONTENT_RATINGS, type ContentRating } from '@rewatch/contracts';
+
 export { slugify } from '../../lib/slug';
 
 /** Accepts YYYY, YYYY-MM or YYYY-MM-DD; returns a full date only when complete and valid. */
@@ -68,6 +70,94 @@ export function positiveInt(value: unknown): number | null {
 export function languageCode(value: string | null | undefined): string | null {
   const code = value?.trim().toLowerCase();
   return code && /^[a-z]{2,3}$/.test(code) ? code : null;
+}
+
+/**
+ * A certification as a provider writes it ("PG13", " R ", "TV-MA", "TVMA") on the scales Rewatch
+ * keeps. "NR", "Unrated" and certifications of other countries are not ratings here: null.
+ */
+export function contentRating(value: string | null | undefined): ContentRating | null {
+  const text = value?.trim().toUpperCase().replace(/\s+/g, '');
+  if (!text) return null;
+  const spelled = text.replace(/^TV([A-Z0-9])/, 'TV-$1').replace(/^(PG|NC)(\d\d)$/, '$1-$2');
+  return (CONTENT_RATINGS as readonly string[]).includes(spelled)
+    ? (spelled as ContentRating)
+    : null;
+}
+
+/** The three-letter codes MusicBrainz uses for the languages people sing in, as the two-letter ones. */
+const LANGUAGE_FROM_ISO3: Record<string, string | null> = {
+  eng: 'en',
+  fra: 'fr',
+  fre: 'fr',
+  deu: 'de',
+  ger: 'de',
+  spa: 'es',
+  ita: 'it',
+  por: 'pt',
+  jpn: 'ja',
+  kor: 'ko',
+  zho: 'zh',
+  chi: 'zh',
+  cmn: 'zh',
+  yue: 'zh',
+  rus: 'ru',
+  hin: 'hi',
+  ara: 'ar',
+  nld: 'nl',
+  dut: 'nl',
+  swe: 'sv',
+  nor: 'no',
+  nob: 'no',
+  dan: 'da',
+  fin: 'fi',
+  pol: 'pl',
+  tur: 'tr',
+  ell: 'el',
+  gre: 'el',
+  heb: 'he',
+  tha: 'th',
+  vie: 'vi',
+  ind: 'id',
+  ukr: 'uk',
+  ces: 'cs',
+  cze: 'cs',
+  hun: 'hu',
+  ron: 'ro',
+  rum: 'ro',
+  pan: 'pa',
+  ben: 'bn',
+  tam: 'ta',
+  tel: 'te',
+  urd: 'ur',
+  fas: 'fa',
+  per: 'fa',
+  isl: 'is',
+  ice: 'is',
+  cat: 'ca',
+  hrv: 'hr',
+  srp: 'sr',
+  bul: 'bg',
+  lat: 'la',
+  afr: 'af',
+  swa: 'sw',
+  msa: 'ms',
+  may: 'ms',
+  // Not a language a person filters by: several languages, no words, not known.
+  mul: null,
+  zxx: null,
+  und: null,
+};
+
+/**
+ * MusicBrainz's ISO 639-3 code as the catalog keeps languages: the two-letter code where there is
+ * one, else the three letters, null for "several", "no lyrics" and "unknown".
+ */
+export function languageFromIso3(value: string | null | undefined): string | null {
+  const code = value?.trim().toLowerCase();
+  if (!code) return null;
+  if (code in LANGUAGE_FROM_ISO3) return LANGUAGE_FROM_ISO3[code] ?? null;
+  return languageCode(code);
 }
 
 /** ISO 3166-1 alpha-2 country codes, uppercase, deduplicated. */

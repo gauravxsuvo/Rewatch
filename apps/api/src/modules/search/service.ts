@@ -16,11 +16,17 @@ import { decodeCursor, encodeCursor } from '../../lib/cursor';
 import { fileUrl } from '../../lib/storage';
 import type { Viewer } from '../auth/types';
 import type { ListsService } from '../lists/service';
+import type { FactsFilter } from '../media/repository';
 import type { MediaService } from '../media/service';
 import { toPersonSummary } from '../people/service';
 import type { SocialService } from '../social/service';
 import { parseSearch, snippetAround, type SearchTerms } from './query';
-import { searchRepository as repo, type PageWindow, type ReviewHitRow } from './repository';
+import {
+  searchRepository as repo,
+  type PageWindow,
+  type PeopleScope,
+  type ReviewHitRow,
+} from './repository';
 import type { SearchPage, SearchService } from './types';
 
 export interface SearchDeps {
@@ -61,6 +67,9 @@ function pageOf<Row, Item>(
 
 const EMPTY: Page<never> = { items: [], nextCursor: null };
 
+/** The shortest word that searches the text of reviews. */
+const REVIEW_WORD_MIN = 2;
+
 /** The reviews of search and Explore, as cards: author, work, rating and a snippet around the words. */
 export async function presentReviewHits(
   deps: { media: MediaService; social: SocialService },
@@ -96,13 +105,27 @@ export function createSearchService({ db, media, lists, social }: SearchDeps): S
     terms: SearchTerms,
     window: PageWindow,
     kind?: SluggedKind,
+    facts: FactsFilter = {},
   ): Promise<Page<MediaSummary>> {
-    const rows = await repo.works(db, terms, { kind }, window);
+    const rows = await repo.works(db, terms, { kind, ...facts }, window);
     return pageOf(rows, window, (kept) => media.present(kept));
   }
 
-  async function peopleOf(terms: SearchTerms, window: PageWindow): Promise<Page<PersonSummary>> {
-    const rows = await repo.people(db, terms, window);
+  async function songsOf(
+    terms: SearchTerms,
+    window: PageWindow,
+    facts: FactsFilter = {},
+  ): Promise<Page<MediaSummary>> {
+    const rows = await repo.works(db, terms, { kind: 'track', ...facts }, window);
+    return pageOf(rows, window, (kept) => media.present(kept));
+  }
+
+  async function peopleOf(
+    terms: SearchTerms,
+    scope: PeopleScope,
+    window: PageWindow,
+  ): Promise<Page<PersonSummary>> {
+    const rows = await repo.people(db, terms, scope, window);
     return pageOf(rows, window, (kept) => kept.map(toPersonSummary));
   }
 
@@ -142,6 +165,9 @@ export function createSearchService({ db, media, lists, social }: SearchDeps): S
     terms: SearchTerms,
     window: PageWindow,
   ): Promise<Page<ReviewHit>> {
+    // Review text is long and a single letter starts a word in nearly every review: that would
+    // rank the whole table to show nothing useful. Reviews are searched from a word of two letters.
+    if (!terms.words.some((word) => word.length >= REVIEW_WORD_MIN)) return EMPTY;
     const rows = await repo.reviews(db, terms, viewer?.userId ?? null, window);
     return pageOf(rows, window, (kept) => presentReviewHits({ media, social }, kept, terms.words));
   }
@@ -153,28 +179,49 @@ export function createSearchService({ db, media, lists, social }: SearchDeps): S
       const result: SearchResult = {
         query: query.q,
         works: [],
+        songs: [],
+        artists: [],
         people: [],
         members: [],
         lists: [],
         reviews: [],
-        more: { works: false, people: false, members: false, lists: false, reviews: false },
+        more: {
+          works: false,
+          songs: false,
+          artists: false,
+          people: false,
+          members: false,
+          lists: false,
+          reviews: false,
+        },
       };
       if (!terms) return result;
       const window: PageWindow = { offset: 0, limit: query.limit };
-      const [works, people, members, listPage, reviews] = await Promise.all([
-        wanted.has('works') ? worksOf(viewer, terms, window, query.kind) : EMPTY,
-        wanted.has('people') ? peopleOf(terms, window) : EMPTY,
+      const facts: FactsFilter = {
+        language: query.language,
+        rated: query.rated,
+        explicit: query.explicit,
+      };
+      const [works, songs, artists, people, members, listPage, reviews] = await Promise.all([
+        wanted.has('works') ? worksOf(viewer, terms, window, query.kind, facts) : EMPTY,
+        wanted.has('songs') ? songsOf(terms, window, facts) : EMPTY,
+        wanted.has('artists') ? peopleOf(terms, 'artists', window) : EMPTY,
+        wanted.has('people') ? peopleOf(terms, 'crew', window) : EMPTY,
         wanted.has('members') ? membersOf(viewer, terms, window) : EMPTY,
         wanted.has('lists') ? listsOf(viewer, terms, window) : EMPTY,
         wanted.has('reviews') ? reviewsOf(viewer, terms, window) : EMPTY,
       ]);
       result.works = works.items;
+      result.songs = songs.items;
+      result.artists = artists.items;
       result.people = people.items;
       result.members = members.items;
       result.lists = listPage.items;
       result.reviews = reviews.items;
       result.more = {
         works: works.nextCursor !== null,
+        songs: songs.nextCursor !== null,
+        artists: artists.nextCursor !== null,
         people: people.nextCursor !== null,
         members: members.nextCursor !== null,
         lists: listPage.nextCursor !== null,
@@ -183,13 +230,21 @@ export function createSearchService({ db, media, lists, social }: SearchDeps): S
       return result;
     },
 
-    async works(viewer, q, page, kind) {
+    async works(viewer, q, page, kind, facts) {
       const terms = parseSearch(q);
-      return terms ? worksOf(viewer, terms, windowOf(page), kind) : EMPTY;
+      return terms ? worksOf(viewer, terms, windowOf(page), kind, facts) : EMPTY;
+    },
+    async songs(_viewer, q, page, facts) {
+      const terms = parseSearch(q);
+      return terms ? songsOf(terms, windowOf(page), facts) : EMPTY;
+    },
+    async artists(_viewer, q, page) {
+      const terms = parseSearch(q);
+      return terms ? peopleOf(terms, 'artists', windowOf(page)) : EMPTY;
     },
     async people(_viewer, q, page) {
       const terms = parseSearch(q);
-      return terms ? peopleOf(terms, windowOf(page)) : EMPTY;
+      return terms ? peopleOf(terms, 'crew', windowOf(page)) : EMPTY;
     },
     async members(viewer, q, page) {
       const terms = parseSearch(q);

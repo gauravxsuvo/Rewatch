@@ -3,6 +3,7 @@ import {
   creditGroupsSchema,
   genreListQuerySchema,
   genreListSchema,
+  languageListSchema,
   mediaBySlugParamsSchema,
   mediaBySlugQuerySchema,
   mediaDetailSchema,
@@ -47,6 +48,19 @@ export const mediaRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (request) => media.genres(request.query.kind),
+  );
+
+  app.get(
+    '/languages',
+    {
+      schema: {
+        tags,
+        summary: 'The original languages works in the catalog have, the most common first',
+        querystring: genreListQuerySchema,
+        response: { 200: languageListSchema },
+      },
+    },
+    async (request) => media.languages(request.query.kind),
   );
 
   app.get(

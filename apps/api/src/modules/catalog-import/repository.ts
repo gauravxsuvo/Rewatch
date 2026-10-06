@@ -34,6 +34,8 @@ export type MediaWrite = Partial<
     | 'posterUrl'
     | 'backdropUrl'
     | 'isAdult'
+    | 'contentRating'
+    | 'explicit'
   >
 >;
 

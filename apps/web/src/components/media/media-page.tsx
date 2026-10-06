@@ -26,6 +26,8 @@ import { ReviewsSection } from '@/components/reviews/reviews-section';
 import { StatsSummary } from '@/components/tracking/stats-summary';
 import { TrackerPanel } from '@/components/tracking/tracker-panel';
 import { Artwork, Portrait } from './artwork';
+import { AvailabilitySection } from './availability';
+import { ExplicitBadge, ExplicitMark, RatingBadge } from './badges';
 import { MediaCard, MediaGrid } from './media-card';
 import { NextArrow } from '@/components/ui/icons';
 
@@ -80,6 +82,8 @@ function facts(media: MediaDetail): string[] {
   }
   if (media.kind === 'film' || media.kind === 'series') {
     list.push(media.countries.map(countryName).join(', ') || null);
+    list.push(languageName(media.originalLanguage));
+  } else if (media.kind === 'album' || media.kind === 'track') {
     list.push(languageName(media.originalLanguage));
   }
   return list.filter((fact): fact is string => !!fact);
@@ -230,6 +234,15 @@ function Hero({ media, credits }: { media: MediaDetail; credits: CreditGroups })
             ))}
           </p>
         ) : null}
+        {(media.contentRating && (media.kind === 'film' || media.kind === 'series')) ||
+        media.explicit ? (
+          <p className="mt-4 flex flex-wrap items-center gap-2">
+            {media.contentRating && (media.kind === 'film' || media.kind === 'series') ? (
+              <RatingBadge rating={media.contentRating} kind={media.kind} />
+            ) : null}
+            {media.explicit ? <ExplicitBadge /> : null}
+          </p>
+        ) : null}
         {media.genres.length > 0 ? (
           <ul aria-label="Genres" className="mt-5 flex flex-wrap gap-2">
             {media.genres.map((genre) => (
@@ -340,8 +353,11 @@ function Children({
                 />
               ) : null}
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium group-hover:text-accent">
-                  {child.title}
+                <span className="flex items-center gap-2">
+                  <span className="truncate font-medium group-hover:text-accent">
+                    {child.title}
+                  </span>
+                  {isTracks && child.explicit ? <ExplicitMark /> : null}
                 </span>
                 {isTracks && child.byline && child.byline !== media.byline ? (
                   <span className="block truncate text-sm text-subtle">{child.byline}</span>
@@ -510,6 +526,9 @@ export function MediaPage({
           <StatsSummary mediaId={media.id} verb={verb} />
         </Suspense>
       </div>
+      <Suspense fallback={null}>
+        <AvailabilitySection media={media} />
+      </Suspense>
       <SiblingNav media={media} />
       <div className="mt-14">
         {media.childKind ? (

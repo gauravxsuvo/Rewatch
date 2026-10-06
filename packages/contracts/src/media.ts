@@ -77,6 +77,44 @@ export type CatalogRequestStatus = (typeof CATALOG_REQUEST_STATUSES)[number];
 export const MEDIA_SORTS = ['newest', 'popular', 'rating'] as const;
 export type MediaSort = (typeof MEDIA_SORTS)[number];
 
+/**
+ * Age certifications as the catalog keeps them: film (the MPA's) and television (the TV Parental
+ * Guidelines). A work has at most one; many have none, and are left out of an age filter.
+ */
+export const CONTENT_RATINGS = [
+  'G',
+  'PG',
+  'PG-13',
+  'R',
+  'NC-17',
+  'TV-Y',
+  'TV-Y7',
+  'TV-G',
+  'TV-PG',
+  'TV-14',
+  'TV-MA',
+] as const;
+export type ContentRating = (typeof CONTENT_RATINGS)[number];
+
+/**
+ * What a viewer filters by. Film and television certify on two scales, so each choice stands for
+ * the certifications that mean the same to a viewer ("R" holds R and TV-MA).
+ */
+export const AGE_CHOICES = ['g', 'pg', 'pg13', 'r', 'nc17'] as const;
+export type AgeChoice = (typeof AGE_CHOICES)[number];
+
+export const AGE_CHOICE_RATINGS: Record<AgeChoice, readonly ContentRating[]> = {
+  g: ['G', 'TV-Y', 'TV-G'],
+  pg: ['PG', 'TV-Y7', 'TV-PG'],
+  pg13: ['PG-13', 'TV-14'],
+  r: ['R', 'TV-MA'],
+  nc17: ['NC-17'],
+};
+
+/** Lyrics of an album or song: marked explicit (`yes`), or known to be clean (`no`). */
+export const EXPLICIT_CHOICES = ['yes', 'no'] as const;
+export type ExplicitChoice = (typeof EXPLICIT_CHOICES)[number];
+
 /** `1990` means 1990–1999. */
 export const decadeSchema = z.coerce
   .number()
@@ -86,6 +124,32 @@ export const decadeSchema = z.coerce
   .refine((year) => year % 10 === 0, 'A decade starts in a year ending in 0');
 
 // ── Shared shapes ────────────────────────────────────────────────────────────
+
+/** ISO 639 language code as the catalog keeps it: `en`, `ja`, or three letters where there is no short one. */
+export const languageSchema = z.string().regex(/^[a-z]{2,3}$/, 'Invalid language');
+
+/** One or more age choices, comma separated (`pg,pg13`). */
+export const ageChoiceListSchema = z
+  .string()
+  .transform((value) => [
+    ...new Set(
+      value
+        .split(',')
+        .map((part) => part.trim())
+        .filter(Boolean),
+    ),
+  ])
+  .pipe(z.array(z.enum(AGE_CHOICES)).min(1).max(AGE_CHOICES.length));
+
+/**
+ * What narrows works beyond kind and genre: the original language, the age rating (several
+ * choices are alternatives), and the lyrics. Shared by browsing and searching.
+ */
+export const workFilterShape = {
+  language: languageSchema.optional(),
+  rated: ageChoiceListSchema.optional(),
+  explicit: z.enum(EXPLICIT_CHOICES).optional(),
+};
 
 export const slugSchema = z
   .string()
@@ -122,6 +186,11 @@ export const mediaSummarySchema = z.object({
   /** Director(s), creator(s) or primary artist(s), for cards. */
   byline: z.string().nullable(),
   address: mediaAddressSchema,
+  /**
+   * Lyrics, for albums and songs only: `true` explicit, `false` known clean, `null` not known.
+   * Left out for every other kind.
+   */
+  explicit: z.boolean().nullable().optional(),
 });
 
 export const genreListSchema = z.object({
@@ -129,6 +198,12 @@ export const genreListSchema = z.object({
 });
 
 export const genreListQuerySchema = z.object({ kind: z.enum(SLUGGED_KINDS).optional() });
+
+/** The original languages works in the catalog have, the most common first. */
+export const languageListSchema = z.object({
+  items: z.array(z.object({ code: z.string(), count: z.number().int() })),
+});
+export type LanguageList = z.infer<typeof languageListSchema>;
 
 export const externalLinkSchema = z.object({
   provider: z.string(),
@@ -145,6 +220,8 @@ export const mediaDetailSchema = mediaSummarySchema.extend({
   durationMs: z.number().int().nullable(),
   status: z.enum(MEDIA_STATUSES).nullable(),
   originalLanguage: z.string().nullable(),
+  /** The age certification, for films and series that have one. */
+  contentRating: z.enum(CONTENT_RATINGS).nullable(),
   countries: z.array(z.string()),
   backdropUrl: z.string().nullable(),
   discNumber: z.number().int().nullable(),
@@ -244,6 +321,7 @@ export const catalogQuerySchema = z.object({
   /** Browse order; `newest` when absent. */
   sort: z.enum(MEDIA_SORTS).optional(),
   decade: decadeSchema.optional(),
+  ...workFilterShape,
 });
 
 export const personSlugParamsSchema = z.object({ slug: slugSchema });

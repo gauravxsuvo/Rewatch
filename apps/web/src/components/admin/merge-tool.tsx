@@ -31,11 +31,17 @@ const api = {
         .filter((work) => ['film', 'series', 'album'].includes(work.kind))
         .map((media) => ({ entity: 'media' as const, media }));
     }
-    const page = await apiClient<Page<PersonSummary>>(
-      `/search/people?${new URLSearchParams({ q, limit: '8' })}`,
-      { signal },
+    // Cast and crew and artists are searched apart; a person to merge may be either.
+    const params = new URLSearchParams({ q, limit: '8' });
+    const [crew, artists] = await Promise.all(
+      (['people', 'artists'] as const).map((type) =>
+        apiClient<Page<PersonSummary>>(`/search/${type}?${params}`, { signal }),
+      ),
     );
-    return page.items.map((person) => ({ entity: 'person' as const, person }));
+    const seen = new Set<string>();
+    return [...crew!.items, ...artists!.items]
+      .filter((person) => !seen.has(person.id) && seen.add(person.id))
+      .map((person) => ({ entity: 'person' as const, person }));
   },
   similar: (entity: MergeEntity, id: string) =>
     apiClient<{ items: MergeCandidate[] }>(`/admin/catalog/${entity}/similar?id=${id}`),

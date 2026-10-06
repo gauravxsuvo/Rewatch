@@ -18,6 +18,7 @@ import { apiClient } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/cn';
 import { describeError } from '@/lib/forms';
+import { cleanQuery, isSearchable } from '@/lib/search';
 import { ArrowDownIcon, ArrowUpIcon, CloseIcon } from '@/components/ui/icons';
 
 /** Where each category searches. */
@@ -60,11 +61,11 @@ function Thumb({ item }: { item: FavouriteItem }) {
 
 /** Debounced search; results are tagged with the query they answer, so stale ones never show. */
 function useSearch(category: FavouriteCategory, query: string) {
-  const q = query.trim();
+  const q = cleanQuery(query);
   const key = `${category}:${q}`;
   const [found, setFound] = useState<{ key: string; items: Candidate[] }>({ key: '', items: [] });
   useEffect(() => {
-    if (q.length < 2) return;
+    if (!isSearchable(q)) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
       let items: Candidate[] = [];
@@ -90,7 +91,7 @@ function useSearch(category: FavouriteCategory, query: string) {
       clearTimeout(timer);
     };
   }, [category, q]);
-  return q.length >= 2 && found.key === key ? found.items : [];
+  return isSearchable(q) && found.key === key ? found.items : [];
 }
 
 /** Pick, order and remove up to five favourites per category; each change saves. */

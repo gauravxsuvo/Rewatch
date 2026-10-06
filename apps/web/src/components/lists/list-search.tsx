@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { CheckIcon, PlusIcon } from '@/components/ui/icons';
 import { ApiError } from '@/lib/api/errors';
 import { KIND_LABEL } from '@/lib/media';
+import { cleanQuery, isSearchable } from '@/lib/search';
 import { listsApi } from './api';
 
 type Subject = { mediaId: string } | { personId: string };
@@ -39,10 +40,10 @@ export function ListSearch({
   const [adding, setAdding] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ key: string; message: string } | null>(null);
 
-  const term = query.trim();
+  const term = cleanQuery(query);
 
   useEffect(() => {
-    if (term.length < 2) return;
+    if (!isSearchable(term)) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setSearching(true);
@@ -83,7 +84,7 @@ export function ListSearch({
     }
   }
 
-  const current = found?.term === term && term.length >= 2 ? found : null;
+  const current = found?.term === term && isSearchable(term) ? found : null;
   const nothing = current && current.works.length === 0 && current.people.length === 0;
 
   function renderResult(

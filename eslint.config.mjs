@@ -50,6 +50,7 @@ export default tseslint.config(
       'apps/api/src/db/migrate-cli.ts',
       'apps/api/src/db/seed-cli.ts',
       'apps/api/src/db/import-popular-cli.ts',
+      'apps/api/src/db/backfill-facts-cli.ts',
       'apps/api/src/db/role-cli.ts',
       'apps/api/src/lib/email/preview-cli.ts',
       '**/*.config.*',

@@ -1,9 +1,10 @@
-import { MEDIA_SORTS, type GenreList, type MediaSort } from '@rewatch/contracts';
+import { MEDIA_SORTS, type GenreList, type LanguageList, type MediaSort } from '@rewatch/contracts';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CheckIcon, CloseIcon } from '@/components/ui/icons';
 import { FilterMenu } from '@/components/ui/filter-menu';
 import { cn } from '@/lib/cn';
+import { hasFacts } from '@/lib/facts';
 import {
   browseHref,
   DECADES,
@@ -12,6 +13,7 @@ import {
   SORT_LABEL,
   type BrowseFilters,
 } from '@/lib/discovery';
+import { LanguageMenu, RatingMenu } from './fact-filters';
 
 /** A pill-shaped choice inside a menu: filled when it is the current one. */
 function Choice({
@@ -44,24 +46,41 @@ const Heading = ({ children }: { children: ReactNode }) => (
 );
 
 /**
- * Order, decade and genre as three menus in one row, instead of rows of chips. Each choice is a
- * link, so the page stays shareable and works without script. Genres are grouped (format,
- * genre, release type) so a long list reads as a few short ones.
+ * Order, decade, genre, language and rating as menus in one row, instead of rows of chips. Each
+ * choice is a link, so the page stays shareable and works without script. Genres are grouped
+ * (format, genre, release type) so a long list reads as a few short ones. The rating menu offers
+ * what the kind can use: age ratings for films and series, lyrics for albums, both for everything.
  */
 export function BrowseFilterBar({
   genres,
+  languages,
   filters,
 }: {
   genres: GenreList['items'];
+  languages: LanguageList['items'];
   filters: BrowseFilters;
 }) {
-  const { kind, genre, sort, decade } = filters;
+  const { kind, genre, sort, decade, language, rated, explicit } = filters;
   const here = (changes: Partial<BrowseFilters>) =>
-    browseHref({ kind, genre, sort, decade, ...changes, cursor: undefined });
+    browseHref({
+      kind,
+      genre,
+      sort,
+      decade,
+      language,
+      rated,
+      explicit,
+      ...changes,
+      cursor: undefined,
+    });
   const activeGenre = genres.find((item) => item.slug === genre);
   const order: MediaSort = sort ?? 'newest';
   const groups = genreGroups(genres);
-  const anySet = order !== 'newest' || decade !== undefined || activeGenre !== undefined;
+  const anySet =
+    order !== 'newest' ||
+    decade !== undefined ||
+    activeGenre !== undefined ||
+    hasFacts({ language, rated, explicit });
 
   return (
     <div role="group" aria-label="Filters" className="mt-6 flex flex-wrap items-center gap-2">
@@ -126,6 +145,15 @@ export function BrowseFilterBar({
           ))}
         </div>
       </FilterMenu>
+
+      <LanguageMenu languages={languages} facts={{ language }} hrefFor={here} />
+
+      <RatingMenu
+        facts={{ rated, explicit }}
+        ages={kind !== 'album' && kind !== 'track'}
+        lyrics={kind === undefined || kind === 'album' || kind === 'track'}
+        hrefFor={here}
+      />
 
       {anySet ? (
         <Link
