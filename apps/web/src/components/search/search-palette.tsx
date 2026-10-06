@@ -1,15 +1,24 @@
 'use client';
 
-import type { SearchResult } from '@rewatch/contracts';
+import type { MediaSummary, PersonSummary, SearchResult } from '@rewatch/contracts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Artwork, Portrait } from '@/components/media/artwork';
 import { errorMessage } from '@/components/tracking/use-tracking';
+import { BrandMark } from '@/components/brand-mark';
 import { ListIcon, SearchIcon } from '@/components/ui/icons';
 import { cn } from '@/lib/cn';
 import { fileSrc, mediaHref, personHref, profileHref } from '@/lib/media';
 import { listHref } from '@/lib/lists';
-import { cleanQuery, isSearchable, searchHref } from '@/lib/search';
+import {
+  artistLabel,
+  canLookUp,
+  cleanQuery,
+  isSearchable,
+  matchUnlistedPages,
+  SEARCH_TAB_LABEL,
+  searchHref,
+} from '@/lib/search';
 import { searchApi } from './api';
 import { Marked } from './marked';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -26,34 +35,62 @@ interface Entry {
 
 const GROUP_LIMIT = 4;
 
+/** A film, series, album or song: its cover, title, and the year and artist or director. */
+function workEntry(work: MediaSummary, group: string): Entry {
+  return {
+    key: `work:${work.id}`,
+    group,
+    href: mediaHref(work.address),
+    title: work.title,
+    detail: [work.releaseYear, work.byline].filter(Boolean).join(' · ') || null,
+    leading: (
+      <Artwork
+        seed={work.id}
+        kind={work.kind}
+        title={work.title}
+        src={work.posterUrl}
+        byline={work.byline}
+        sizes="48px"
+        className="w-9"
+      />
+    ),
+  };
+}
+
+function personEntry(person: PersonSummary, group: string, detail: string): Entry {
+  return {
+    key: `person:${group}:${person.id}`,
+    group,
+    href: personHref(person),
+    title: person.name,
+    detail,
+    leading: <Portrait seed={person.id} name={person.name} src={person.imageUrl} size="sm" />,
+  };
+}
+
 function entriesOf(result: SearchResult): Entry[] {
   return [
-    ...result.works.map<Entry>((work) => ({
-      key: `work:${work.id}`,
-      group: 'Films, series & music',
-      href: mediaHref(work.address),
-      title: work.title,
-      detail: [work.releaseYear, work.byline].filter(Boolean).join(' · ') || null,
-      leading: (
-        <Artwork
-          seed={work.id}
-          kind={work.kind}
-          title={work.title}
-          src={work.posterUrl}
-          byline={work.byline}
-          sizes="48px"
-          className="w-9"
-        />
+    // A search for the brand leads to its page: nothing else links there.
+    ...matchUnlistedPages(result.query).map<Entry>((page) => ({
+      key: `page:${page.href}`,
+      group: 'On Rewatch',
+      href: page.href,
+      title: page.title,
+      detail: page.detail,
+      leading: <BrandMark className="size-9" />,
+    })),
+    ...result.works.map((work) => workEntry(work, SEARCH_TAB_LABEL.works)),
+    ...result.songs.map((song) => workEntry(song, SEARCH_TAB_LABEL.songs)),
+    ...result.artists.map((person) =>
+      personEntry(person, SEARCH_TAB_LABEL.artists, artistLabel(person)),
+    ),
+    ...result.people.map((person) =>
+      personEntry(
+        person,
+        SEARCH_TAB_LABEL.people,
+        person.domain === 'music' ? artistLabel(person) : 'Film and series',
       ),
-    })),
-    ...result.people.map<Entry>((person) => ({
-      key: `person:${person.id}`,
-      group: 'People',
-      href: personHref(person),
-      title: person.name,
-      detail: person.domain === 'music' ? 'Artist' : 'Person',
-      leading: <Portrait seed={person.id} name={person.name} src={person.imageUrl} size="sm" />,
-    })),
+    ),
     ...result.members.map<Entry>((member) => ({
       key: `member:${member.id}`,
       group: 'Members',
@@ -96,12 +133,14 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const [found, setFound] = useState<{ q: string; result: SearchResult } | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [active, setActive] = useState(0);
+  // The row Enter opens. `null` is "See all results", where Enter goes until a person moves to a
+  // result with the arrow keys or the pointer.
+  const [active, setActive] = useState<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
   // The row under the pointer becomes active only when the pointer really moves: browsers
   // also fire mousemove when the list changes under a pointer that is standing still.
   const pointer = useRef({ x: -1, y: -1 });
-  const hover = (index: number, event: React.MouseEvent) => {
+  const hover = (index: number | null, event: React.MouseEvent) => {
     if (pointer.current.x === event.clientX && pointer.current.y === event.clientY) return;
     pointer.current = { x: event.clientX, y: event.clientY };
     setActive(index);
@@ -119,11 +158,14 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       try {
         const result = await searchApi.all(
           q,
-          { types: ['works', 'people', 'members', 'lists'], limit: GROUP_LIMIT },
+          {
+            types: ['works', 'songs', 'artists', 'people', 'members', 'lists'],
+            limit: GROUP_LIMIT,
+          },
           controller.signal,
         );
         setFound({ q, result });
-        setActive(0);
+        setActive(null);
       } catch (failure) {
         if (!controller.signal.aborted) setError(errorMessage(failure));
       } finally {
@@ -138,9 +180,11 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
 
   const current = searchable && found?.q === q ? found.result : null;
   const entries = useMemo(() => (current ? entriesOf(current) : []), [current]);
-  // The last row always leads to the full page for what is typed.
+  // The last row always leads to the full page for what is typed; it sits apart from the results,
+  // so it is in view however many there are.
   const total = entries.length + (searchable ? 1 : 0);
   const optionId = (index: number) => `${listId}-${index}`;
+  const seeAllId = optionId(entries.length);
 
   function go(href: string) {
     onClose();
@@ -152,7 +196,10 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       if (total === 0) return;
       event.preventDefault();
       const step = event.key === 'ArrowDown' ? 1 : -1;
-      setActive((value) => (value + step + total) % total);
+      // "See all results" is the last stop, so the arrows go round: results, then it, then results.
+      const next = ((active ?? entries.length) + step + total) % total;
+      setActive(next === entries.length ? null : next);
+      document.getElementById(optionId(next))?.scrollIntoView({ block: 'nearest' });
     } else if (event.key === 'Escape') {
       // A search field would clear itself on the first Escape; here it always closes.
       event.preventDefault();
@@ -160,19 +207,21 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     } else if (event.key === 'Enter') {
       event.preventDefault();
       if (!searchable) return;
-      const entry = entries[active];
+      const entry = active === null ? undefined : entries[active];
       go(entry ? entry.href : searchHref({ q }));
     }
   }
 
   const status = !searchable
-    ? 'Type at least two letters.'
+    ? ''
     : error
       ? error
       : searching && !current
         ? 'Searching…'
         : current && entries.length === 0
-          ? `Nothing found for “${q}” on Rewatch yet. Press Enter to look in the wider catalog.`
+          ? canLookUp(q)
+            ? `Nothing found for “${q}” on Rewatch yet. Press Enter to look in the wider catalog.`
+            : `Nothing found for “${q}”.`
           : '';
 
   return (
@@ -185,7 +234,9 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           role="combobox"
           aria-expanded={searchable && total > 0}
           aria-controls={listId}
-          aria-activedescendant={searchable && total > 0 ? optionId(active) : undefined}
+          aria-activedescendant={
+            searchable ? (active === null ? seeAllId : optionId(active)) : undefined
+          }
           aria-autocomplete="list"
           aria-label="Search Rewatch"
           type="search"
@@ -193,9 +244,12 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           spellCheck={false}
           maxLength={100}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+            setActive(null);
+          }}
           onKeyDown={onKeyDown}
-          placeholder="Search films, series, music, people, lists…"
+          placeholder="Search films, series, songs, artists, lists…"
           className="h-14 min-w-0 flex-1 bg-transparent text-base placeholder:text-subtle focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         <kbd className="hidden rounded-md px-1.5 py-0.5 text-xs text-subtle ring-1 ring-inset ring-line sm:block">
@@ -203,91 +257,90 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         </kbd>
       </div>
 
-      <ul
-        id={listId}
-        role="listbox"
-        aria-label="Results"
-        className="max-h-[min(60dvh,28rem)] overflow-y-auto overscroll-contain py-2"
-      >
-        {searchable && searching && !current ? (
-          <li role="presentation" aria-hidden className="space-y-1 px-4 py-2">
-            {Array.from({ length: 4 }, (_, index) => (
-              <div key={index} className="flex items-center gap-3 py-1.5">
-                <Skeleton className="h-12 w-9 shrink-0 rounded" />
-                <div className="min-w-0 flex-1 space-y-2">
-                  <Skeleton className="h-3.5 w-1/2" />
-                  <Skeleton className="h-3 w-1/3" />
-                </div>
-              </div>
-            ))}
-          </li>
-        ) : null}
-        {entries.map((entry, index) => {
-          const heading = index === 0 || entries[index - 1]!.group !== entry.group;
-          return (
-            <li key={entry.key} role="presentation">
-              {heading ? (
-                <p className="px-4 pb-1 pt-3 text-xs font-medium uppercase tracking-wide text-subtle">
-                  {entry.group}
-                </p>
-              ) : null}
-              <a
-                id={optionId(index)}
-                role="option"
-                aria-selected={index === active}
-                href={entry.href}
-                onClick={(event) => {
-                  event.preventDefault();
-                  go(entry.href);
-                }}
-                onMouseMove={(event) => hover(index, event)}
-                className={cn(
-                  'flex items-center gap-3 px-4 py-2',
-                  index === active ? 'bg-surface-2' : '',
-                )}
-              >
-                <span className="flex w-9 shrink-0 justify-center">{entry.leading}</span>
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium">
-                    <Marked text={entry.title} query={q} />
-                  </span>
-                  {entry.detail ? (
-                    <span className="block truncate text-xs text-subtle">{entry.detail}</span>
-                  ) : null}
-                </span>
-              </a>
-            </li>
-          );
-        })}
-        {searchable ? (
-          <li
+      {searchable ? (
+        <div id={listId} role="listbox" aria-label="Results">
+          <ul
             role="presentation"
-            className={entries.length > 0 ? 'mt-1 border-t border-line pt-1' : ''}
+            className="max-h-[min(52dvh,24rem)] overflow-y-auto overscroll-contain py-2 empty:hidden"
           >
+            {searching && !current ? (
+              <li role="presentation" aria-hidden className="space-y-1 px-4 py-2">
+                {Array.from({ length: 4 }, (_, index) => (
+                  <div key={index} className="flex items-center gap-3 py-1.5">
+                    <Skeleton className="h-12 w-9 shrink-0 rounded" />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <Skeleton className="h-3.5 w-1/2" />
+                      <Skeleton className="h-3 w-1/3" />
+                    </div>
+                  </div>
+                ))}
+              </li>
+            ) : null}
+            {entries.map((entry, index) => {
+              const heading = index === 0 || entries[index - 1]!.group !== entry.group;
+              return (
+                <li key={entry.key} role="presentation">
+                  {heading ? (
+                    <p className="px-4 pb-1 pt-3 text-xs font-medium uppercase tracking-wide text-subtle">
+                      {entry.group}
+                    </p>
+                  ) : null}
+                  <a
+                    id={optionId(index)}
+                    role="option"
+                    aria-selected={index === active}
+                    href={entry.href}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      go(entry.href);
+                    }}
+                    onMouseMove={(event) => hover(index, event)}
+                    className={cn(
+                      'flex items-center gap-3 px-4 py-2',
+                      index === active ? 'bg-surface-2' : '',
+                    )}
+                  >
+                    <span className="flex w-9 shrink-0 justify-center">{entry.leading}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">
+                        <Marked text={entry.title} query={q} />
+                      </span>
+                      {entry.detail ? (
+                        <span className="block truncate text-xs text-subtle">{entry.detail}</span>
+                      ) : null}
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+          <div role="presentation" className="border-t border-line p-1.5">
             <a
-              id={optionId(entries.length)}
+              id={seeAllId}
               role="option"
-              aria-selected={active === entries.length}
+              aria-selected={active === null}
               href={searchHref({ q })}
               onClick={(event) => {
                 event.preventDefault();
                 go(searchHref({ q }));
               }}
-              onMouseMove={(event) => hover(entries.length, event)}
+              onMouseMove={(event) => hover(null, event)}
               className={cn(
-                'flex items-center gap-3 px-4 py-2.5 text-sm',
-                active === entries.length ? 'bg-surface-2' : '',
+                'flex items-center gap-3 rounded-xl px-2.5 py-2.5 text-sm',
+                active === null ? 'bg-surface-2' : '',
               )}
             >
               <SearchIcon className="size-4 text-muted" />
               <span className="min-w-0 truncate">
                 See all results for <span className="font-medium">“{q}”</span>
               </span>
-              <span className="ml-auto text-xs text-subtle max-sm:hidden">Enter</span>
+              <kbd className="ml-auto rounded-md px-1.5 py-0.5 text-xs text-subtle ring-1 ring-inset ring-line max-sm:hidden">
+                Enter
+              </kbd>
             </a>
-          </li>
-        ) : null}
-      </ul>
+          </div>
+        </div>
+      ) : null}
 
       <p
         aria-live="polite"
@@ -356,7 +409,7 @@ export function SearchLauncher({ className }: { className?: string }) {
         )}
       >
         <SearchIcon className="size-5" />
-        <span className="hidden truncate sm:inline">Search films, series, music…</span>
+        <span className="hidden truncate sm:inline">Search films, series, songs…</span>
         <kbd className="ml-auto hidden rounded-md px-1.5 py-0.5 text-xs text-subtle ring-1 ring-inset ring-line lg:inline">
           ⌘K
         </kbd>

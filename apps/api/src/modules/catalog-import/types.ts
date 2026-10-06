@@ -1,5 +1,6 @@
 import type {
   CatalogProvider,
+  ContentRating,
   CreditRole,
   ImportableKind,
   MediaKind,
@@ -77,6 +78,10 @@ export interface NormalizedMedia {
   backdropUrl?: string | null;
   attributes?: Record<string, string | number | boolean>;
   isAdult?: boolean;
+  /** The age certification on the film or television scale (`normalize.contentRating`). */
+  contentRating?: ContentRating | null;
+  /** Lyrics of an album or track: true explicit, false clean; absent when the sources do not say. */
+  explicit?: boolean | null;
   /** Children only: season / episode / track number. */
   position?: number;
   discNumber?: number | null;
@@ -103,6 +108,34 @@ export interface ProviderHit {
   overview: string | null;
 }
 
+/** A streaming, rental or purchase service, as a source names it. */
+export interface WatchProvider {
+  id: string;
+  name: string;
+  /** The source's path to the service's logo (not a full address). */
+  logoPath: string | null;
+}
+
+/** What a country offers for one title. Empty lists are left out of the source's answer. */
+export interface CountryOffers {
+  /** A page listing every offer in the country. */
+  link: string | null;
+  stream: WatchProvider[];
+  free: WatchProvider[];
+  rent: WatchProvider[];
+  buy: WatchProvider[];
+}
+
+/** Offers by ISO 3166-1 alpha-2 country. */
+export type WatchProviders = Record<string, CountryOffers>;
+
+/** Where an anime streams, as AniList lists it (no countries). */
+export interface StreamingLink {
+  site: string;
+  url: string;
+  icon: string | null;
+}
+
 /** A metadata source (ADR-014). Implementations must not write to the database. */
 export interface MediaProvider {
   readonly id: CatalogProvider;
@@ -119,6 +152,10 @@ export interface MediaProvider {
     limit: number,
     options?: { year?: number },
   ): Promise<ProviderHit[]>;
+  /** Where a film or series can be watched, by country (only the sources that know). */
+  fetchWatchProviders?(kind: ImportableKind, externalId: string): Promise<WatchProviders>;
+  /** Where an anime streams (only the sources that know). */
+  fetchStreamingLinks?(kind: ImportableKind, externalId: string): Promise<StreamingLink[]>;
 }
 
 export type ProviderErrorReason =

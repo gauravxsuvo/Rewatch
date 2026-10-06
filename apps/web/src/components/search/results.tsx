@@ -8,23 +8,35 @@ import { HeartIcon } from '@/components/ui/icons';
 import { formatDate } from '@/lib/format';
 import { fileSrc, mediaHref, personHref, profileHref } from '@/lib/media';
 import { reviewHref } from '@/lib/reviews';
+import { artistLabel } from '@/lib/search';
 import { Marked } from './marked';
 
-/** Films, series, albums and songs, as cards. */
+/** Films, series, albums and songs, as cards (albums and songs are square). */
 export function WorkResults({ works }: { works: MediaSummary[] }) {
   const square =
     works.length > 0 && works.every((work) => work.kind === 'album' || work.kind === 'track');
   return (
     <MediaGrid shape={square ? 'square' : 'poster'}>
       {works.map((work) => (
-        <MediaCard key={work.id} media={work} uniform />
+        <MediaCard key={work.id} media={work} uniform={!square} />
       ))}
     </MediaGrid>
   );
 }
 
-/** People, bands and studios of the catalog. */
-export function PeopleResults({ people, q }: { people: PersonSummary[]; q: string }) {
+/**
+ * People, bands and studios of the catalog. In the artists tab every row says what it is in
+ * music (an artist or a band); in the cast and crew tab, what it is on screen.
+ */
+export function PeopleResults({
+  people,
+  q,
+  scope,
+}: {
+  people: PersonSummary[];
+  q: string;
+  scope?: 'artists';
+}) {
   return (
     <ul className="divide-y divide-line rounded-xl ring-1 ring-line">
       {people.map((person) => (
@@ -36,13 +48,13 @@ export function PeopleResults({ people, q }: { people: PersonSummary[]; q: strin
                 <Marked text={person.name} query={q} />
               </span>
               <span className="block truncate text-sm text-subtle">
-                {person.domain === 'music'
-                  ? person.kind === 'group'
-                    ? 'Band'
-                    : 'Artist'
-                  : person.kind === 'group'
-                    ? 'Studio or group'
-                    : 'Film and series'}
+                {scope === 'artists'
+                  ? artistLabel(person)
+                  : person.domain === 'music'
+                    ? artistLabel(person)
+                    : person.kind === 'group'
+                      ? 'Studio or group'
+                      : 'Film and series'}
               </span>
             </span>
           </Link>

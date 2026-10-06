@@ -1,50 +1,154 @@
-import type { CatalogRequest, SearchType, SluggedKind, UserSummary } from '@rewatch/contracts';
-import { SEARCH_QUERY_MAX, SEARCH_QUERY_MIN, SEARCH_TYPES } from '@rewatch/contracts';
+import type {
+  CatalogRequest,
+  PersonSummary,
+  SearchType,
+  SluggedKind,
+  UserSummary,
+} from '@rewatch/contracts';
+import {
+  LOOKUP_QUERY_MIN,
+  SEARCH_QUERY_MAX,
+  SEARCH_QUERY_MIN,
+  SEARCH_TYPES,
+} from '@rewatch/contracts';
+
+import { factParams, type Facts } from './facts';
 
 export type SearchTab = 'all' | SearchType;
 
 export const SEARCH_TAB_LABEL: Record<SearchTab, string> = {
   all: 'All',
-  works: 'Films, series & music',
-  people: 'People',
+  works: 'Films, series & albums',
+  songs: 'Songs',
+  artists: 'Artists',
+  people: 'Cast & crew',
   members: 'Members',
   lists: 'Lists',
   reviews: 'Reviews',
 };
 
+/** The tabs, in the order of the page: all, then each kind of result. */
+export const SEARCH_TABS: readonly SearchTab[] = ['all', ...SEARCH_TYPES];
+
+/** Songs have a tab of their own, so the kinds of the works tab stop at albums. */
 export const WORK_KIND_CHIPS: Array<{ kind: SluggedKind | undefined; label: string }> = [
   { kind: undefined, label: 'Any kind' },
   { kind: 'film', label: 'Films' },
   { kind: 'series', label: 'Series' },
   { kind: 'album', label: 'Albums' },
-  { kind: 'track', label: 'Songs' },
 ];
+
+/**
+ * What a person in the artists tab is called: a singer, songwriter or performer, or a band.
+ * The same person can also be cast, so this goes by the tab, not by the person's main field.
+ */
+export function artistLabel(person: Pick<PersonSummary, 'kind'>): string {
+  return person.kind === 'group' ? 'Band' : 'Artist';
+}
 
 /** A search box's text as the search takes it: whitespace tidied, cut at the limit. */
 export function cleanQuery(raw: string | null | undefined): string {
   return (raw ?? '').replace(/\s+/g, ' ').trim().slice(0, SEARCH_QUERY_MAX);
 }
 
-/** Long enough to search, and with something in it that is a word. */
+/** Worth searching: something is typed, and it holds a letter or a digit (one is enough). */
 export function isSearchable(query: string): boolean {
   return query.length >= SEARCH_QUERY_MIN && /[\p{L}\p{N}]/u.test(query);
+}
+
+/** Worth asking the outside sources: they are asked about a word, not a single letter. */
+export function canLookUp(query: string): boolean {
+  return query.length >= LOOKUP_QUERY_MIN && isSearchable(query);
 }
 
 export function parseTab(value: string | undefined): SearchTab {
   return (SEARCH_TYPES as readonly string[]).includes(value ?? '') ? (value as SearchType) : 'all';
 }
 
-export function searchHref(options: {
-  q: string;
-  tab?: SearchTab;
-  kind?: SluggedKind;
-  cursor?: string | null;
-}): string {
+export function searchHref(
+  options: {
+    q: string;
+    tab?: SearchTab;
+    kind?: SluggedKind;
+    cursor?: string | null;
+  } & Facts,
+): string {
   const query = new URLSearchParams({ q: options.q });
   if (options.tab && options.tab !== 'all') query.set('type', options.tab);
   if (options.kind) query.set('kind', options.kind);
+  for (const [key, value] of Object.entries(factParams(options))) query.set(key, value);
   if (options.cursor) query.set('cursor', options.cursor);
   return `/search?${query}`;
+}
+
+// ── Pages found only by searching ───────────────────────────────────────────
+
+/**
+ * A page that nothing links to (not the navigation, not the footer, not the sitemap) but that
+ * a search for it leads to. Typing one of `names` (or the start of one, four letters in) is
+ * enough; `also` are words that may come along ("brand kit", "rewatch logo").
+ */
+export interface UnlistedPage {
+  href: string;
+  title: string;
+  detail: string;
+  names: readonly string[];
+  also: readonly string[];
+}
+
+export const UNLISTED_PAGES: readonly UnlistedPage[] = [
+  {
+    href: '/brand',
+    title: 'Rewatch brand kit',
+    detail: 'The logo, colours, type and voice, with files to download.',
+    names: ['brand', 'branding', 'logo', 'logos', 'identity', 'press'],
+    also: [
+      'kit',
+      'guide',
+      'guides',
+      'guidelines',
+      'colour',
+      'colours',
+      'color',
+      'colors',
+      'font',
+      'fonts',
+      'typography',
+      'asset',
+      'assets',
+      'download',
+      'downloads',
+      'media',
+      'rewatch',
+      'the',
+      'and',
+    ],
+  },
+];
+
+/** The words of a search, folded. */
+const wordsOf = (text: string) =>
+  fold(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+
+/**
+ * The unlisted pages a search is asking for: every word is one of the page's words (or starts
+ * one, from four letters), and at least one of them is a name of the page, so "guidelines" alone
+ * leads to the community guidelines and not here.
+ */
+export function matchUnlistedPages(query: string): UnlistedPage[] {
+  const typed = wordsOf(query);
+  if (typed.length === 0) return [];
+  const starts = (word: string, known: string) =>
+    word === known || (word.length >= 4 && known.startsWith(word));
+  return UNLISTED_PAGES.filter((page) => {
+    const everyWordKnown = typed.every((word) =>
+      [...page.names, ...page.also].some((known) => starts(word, known)),
+    );
+    const askedByName = typed.some((word) => page.names.some((known) => starts(word, known)));
+    return everyWordKnown && askedByName;
+  });
 }
 
 // ── Highlighting ─────────────────────────────────────────────────────────────

@@ -8,17 +8,36 @@ import {
   mediaAddressSchema,
   mediaSummarySchema,
   personSummarySchema,
+  workFilterShape,
 } from './media';
 import { pageSchema } from './pagination';
 import { userSummarySchema } from './social';
 
 // ── Enums & limits ───────────────────────────────────────────────────────────
 
-/** What can be searched, in the order the search page shows it (ADR-044). */
-export const SEARCH_TYPES = ['works', 'people', 'members', 'lists', 'reviews'] as const;
+/**
+ * What can be searched, in the order the search page shows it (ADR-044, ADR-077).
+ *
+ * The groups do not overlap: `works` are films, series and albums, `songs` are the tracks of
+ * albums, `artists` are the people and bands credited on music (singers, songwriters,
+ * performers) and `people` are everyone else in the catalog (cast and crew). A person with
+ * both kinds of credit is found in both.
+ */
+export const SEARCH_TYPES = [
+  'works',
+  'songs',
+  'artists',
+  'people',
+  'members',
+  'lists',
+  'reviews',
+] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
 
-export const SEARCH_QUERY_MIN = 2;
+/** One letter is enough to search: people type what they have, and "a" or "9" can be a title. */
+export const SEARCH_QUERY_MIN = 1;
+/** The outside sources are asked only about a word of this many characters (each ask is a request to a provider). */
+export const LOOKUP_QUERY_MIN = 2;
 export const SEARCH_QUERY_MAX = 100;
 /** Most results per group on the grouped search. */
 export const SEARCH_GROUP_MAX = 20;
@@ -45,8 +64,11 @@ export const CatalogRequestErrorCode = {
 
 // ── Requests ─────────────────────────────────────────────────────────────────
 
-/** Free text for a search: at least two characters, cut at one hundred. */
+/** Free text for a search: at least one character (spaces do not count), at most one hundred. */
 export const searchTextSchema = z.string().trim().min(SEARCH_QUERY_MIN).max(SEARCH_QUERY_MAX);
+
+/** Free text for the outside sources: at least two characters, at most one hundred. */
+export const lookupTextSchema = z.string().trim().min(LOOKUP_QUERY_MIN).max(SEARCH_QUERY_MAX);
 
 const typeList = z
   .string()
@@ -62,8 +84,10 @@ export const searchQuerySchema = z.object({
   q: searchTextSchema,
   /** Which groups to return (comma separated); all when absent. */
   types: typeList.optional(),
-  /** Narrows works to one kind. */
+  /** Narrows works to one kind (films, series and albums unless a kind is named). */
   kind: z.enum(SLUGGED_KINDS).optional(),
+  /** Narrow works and songs by language, age rating and lyrics. */
+  ...workFilterShape,
   /** Results per group. */
   limit: z.coerce.number().int().min(1).max(SEARCH_GROUP_MAX).default(5),
 });
@@ -73,6 +97,7 @@ export const searchTypeParamsSchema = z.object({ type: z.enum(SEARCH_TYPES) });
 export const searchPageQuerySchema = z.object({
   q: searchTextSchema,
   kind: z.enum(SLUGGED_KINDS).optional(),
+  ...workFilterShape,
   limit: z.coerce.number().int().min(1).max(SEARCH_PAGE_MAX).default(20),
   cursor: z.string().min(1).max(64).optional(),
 });
@@ -99,7 +124,13 @@ export const reviewHitSchema = z.object({
 
 export const searchResultSchema = z.object({
   query: z.string(),
+  /** Films, series and albums. */
   works: z.array(mediaSummarySchema),
+  /** Tracks, also found by the name of the artist credited on them. */
+  songs: z.array(mediaSummarySchema),
+  /** Singers, songwriters, performers and bands. */
+  artists: z.array(personSummarySchema),
+  /** Cast and crew of films and series. */
   people: z.array(personSummarySchema),
   members: z.array(memberHitSchema),
   lists: z.array(listSchema),
@@ -107,6 +138,8 @@ export const searchResultSchema = z.object({
   /** Groups with more results than were returned: the page offers "see all". */
   more: z.object({
     works: z.boolean(),
+    songs: z.boolean(),
+    artists: z.boolean(),
     people: z.boolean(),
     members: z.boolean(),
     lists: z.boolean(),
@@ -123,7 +156,7 @@ export const reviewSearchPageSchema = pageSchema(reviewHitSchema);
 // ── Other sources (import on miss, ADR-045) ──────────────────────────────────
 
 export const catalogLookupQuerySchema = z.object({
-  q: searchTextSchema,
+  q: lookupTextSchema,
   /** `all` asks for films, series and albums at once, in one request. */
   kind: z.enum([...IMPORTABLE_KINDS, 'all']),
 });

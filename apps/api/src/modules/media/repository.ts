@@ -1,12 +1,16 @@
-import type {
-  CreditRole,
-  GenreType,
-  MediaSort,
-  MediaKind,
-  MediaStatus,
-  PersonKind,
-  RelationType,
-  SluggedKind,
+import {
+  AGE_CHOICE_RATINGS,
+  type AgeChoice,
+  type ContentRating,
+  type CreditRole,
+  type ExplicitChoice,
+  type GenreType,
+  type MediaKind,
+  type MediaSort,
+  type MediaStatus,
+  type PersonKind,
+  type RelationType,
+  type SluggedKind,
 } from '@rewatch/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import type { DbExecutor } from '../../db/client';
@@ -18,7 +22,7 @@ import type { DbExecutor } from '../../db/client';
 export const SUMMARY_COLUMNS = sql`
   m.id, m.kind, m.title, m.release_date::text AS release_date, m.release_year,
   coalesce(m.poster_url, CASE WHEN m.kind = 'track' THEN p1.poster_url END) AS poster_url,
-  m.position, p1.id AS parent_id,
+  m.position, m.explicit, p1.id AS parent_id,
   coalesce(p2.id, p1.id) AS root_id,
   CASE WHEN m.slug IS NOT NULL THEN m.kind WHEN p1.slug IS NOT NULL THEN p1.kind ELSE p2.kind END
     AS address_kind,
@@ -45,6 +49,8 @@ export type SummaryRow = {
   release_year: number | null;
   poster_url: string | null;
   position: number | null;
+  /** Lyrics of an album or track (true explicit, false clean, null not known). */
+  explicit: boolean | null;
   parent_id: string | null;
   root_id: string | null;
   address_kind: SluggedKind;
@@ -62,6 +68,7 @@ export type DetailRow = SummaryRow & {
   duration_ms: number | null;
   status: MediaStatus | null;
   original_language: string | null;
+  content_rating: ContentRating | null;
   countries: string[];
   backdrop_url: string | null;
   disc_number: number | null;
@@ -102,6 +109,39 @@ export const personDomain = (personId: SQL) => sql`(
   FROM media_credits dc JOIN media dm ON dm.id = dc.media_id
   WHERE dc.person_id = ${personId})`;
 
+/** What narrows works beyond kind and genre: the original language, the age rating, the lyrics. */
+export interface FactsFilter {
+  language?: string;
+  /** Alternatives: a work with any of these certifications passes. */
+  rated?: readonly AgeChoice[];
+  explicit?: ExplicitChoice;
+}
+
+/**
+ * The `AND …` conditions of a facts filter on a media row `m`, or nothing. A work without a
+ * rating (or whose lyrics are not known) is left out of the filter that asks for one: the filter
+ * says what is known, not what might be.
+ */
+export function factsFilter(filter: FactsFilter): SQL {
+  const parts: SQL[] = [];
+  if (filter.language) parts.push(sql`AND m.original_language = ${filter.language}`);
+  if (filter.rated && filter.rated.length > 0) {
+    const ratings = [...new Set(filter.rated.flatMap((choice) => AGE_CHOICE_RATINGS[choice]))];
+    parts.push(
+      sql`AND m.content_rating IN (${sql.join(
+        ratings.map((rating) => sql`${rating}`),
+        sql`, `,
+      )})`,
+    );
+  }
+  if (filter.explicit) {
+    parts.push(
+      filter.explicit === 'yes' ? sql`AND m.explicit IS TRUE` : sql`AND m.explicit IS FALSE`,
+    );
+  }
+  return parts.length > 0 ? sql.join(parts, sql` `) : sql``;
+}
+
 async function summaries(db: DbExecutor, rest: SQL): Promise<SummaryRow[]> {
   const result = await db.execute<SummaryRow>(sql`
     SELECT ${SUMMARY_COLUMNS} FROM media m ${SUMMARY_JOINS} ${rest}
@@ -116,7 +156,7 @@ export const mediaRepository = {
     const result = await db.execute<DetailRow>(sql`
       SELECT ${SUMMARY_COLUMNS},
         m.slug, m.original_title, m.overview, m.tagline, m.end_date::text AS end_date,
-        m.runtime_minutes, m.duration_ms, m.status, m.original_language, m.countries,
+        m.runtime_minutes, m.duration_ms, m.status, m.original_language, m.content_rating, m.countries,
         m.backdrop_url, m.disc_number, m.attributes, m.child_count, m.is_adult, m.merged_into_id,
         (SELECT code FROM media_kinds WHERE parent_kind = m.kind) AS child_kind
       FROM media m ${SUMMARY_JOINS}
@@ -209,6 +249,23 @@ export const mediaRepository = {
       LEFT JOIN genres g ON g.id = mg.genre_id
       WHERE m.id = ANY(${sql.param(ids)}::uuid[]) AND ${VISIBLE}
       GROUP BY m.id
+    `);
+    return result.rows;
+  },
+
+  /** The original languages top-level works have, the most common first. */
+  async languageList(
+    db: DbExecutor,
+    kind: SluggedKind | undefined,
+  ): Promise<Array<{ code: string; count: number }>> {
+    const kinds = kind ? sql`m.kind = ${kind}` : sql`m.kind IN ('film', 'series', 'album')`;
+    const result = await db.execute<{ code: string; count: number }>(sql`
+      SELECT m.original_language AS code, count(*)::int AS count
+      FROM media m
+      WHERE m.parent_id IS NULL AND ${VISIBLE} AND m.original_language IS NOT NULL AND ${kinds}
+      GROUP BY m.original_language
+      ORDER BY count DESC, code
+      LIMIT 60
     `);
     return result.rows;
   },
@@ -318,7 +375,12 @@ export const mediaRepository = {
    */
   async catalogPage(
     db: DbExecutor,
-    filter: { kind?: SluggedKind; genre?: string; decade?: number; sort: MediaSort },
+    filter: {
+      kind?: SluggedKind;
+      genre?: string;
+      decade?: number;
+      sort: MediaSort;
+    } & FactsFilter,
     after: { key: string | number; id: string } | null,
     limit: number,
   ): Promise<Array<SummaryRow & { sort_key: string | number }>> {
@@ -328,6 +390,7 @@ export const mediaRepository = {
     const genre = filter.genre
       ? sql`AND EXISTS (SELECT 1 FROM media_genres mg JOIN genres g ON g.id = mg.genre_id WHERE mg.media_id = m.id AND g.slug = ${filter.genre})`
       : sql``;
+    const facts = factsFilter(filter);
     const decade =
       filter.decade !== undefined
         ? sql`AND ${RELEASE_SORT} >= make_date(${filter.decade}, 1, 1)
@@ -338,7 +401,7 @@ export const mediaRepository = {
       const result = await db.execute<SummaryRow & { sort_key: string }>(sql`
         SELECT ${SUMMARY_COLUMNS}, ${RELEASE_SORT}::text AS sort_key
         FROM media m ${SUMMARY_JOINS}
-        WHERE ${VISIBLE} AND ${kinds} AND m.parent_id IS NULL ${genre} ${decade}
+        WHERE ${VISIBLE} AND ${kinds} AND m.parent_id IS NULL ${genre} ${decade} ${facts}
           ${after ? sql`AND (${RELEASE_SORT}, m.id) < (${after.key}::date, ${after.id}::uuid)` : sql``}
         ORDER BY ${RELEASE_SORT} DESC NULLS LAST, m.id DESC NULLS LAST
         LIMIT ${limit + 1}
@@ -353,7 +416,7 @@ export const mediaRepository = {
       SELECT ${SUMMARY_COLUMNS}, ${column} AS sort_key
       FROM media_stats st
       JOIN media m ON m.id = st.media_id ${SUMMARY_JOINS}
-      WHERE ${VISIBLE} AND ${kinds} AND m.parent_id IS NULL ${rated} ${genre} ${decade}
+      WHERE ${VISIBLE} AND ${kinds} AND m.parent_id IS NULL ${rated} ${genre} ${decade} ${facts}
         ${after ? sql`AND (${column}, m.id) < (${after.key}, ${after.id}::uuid)` : sql``}
       ORDER BY ${column} DESC NULLS LAST, m.id DESC NULLS LAST
       LIMIT ${limit + 1}

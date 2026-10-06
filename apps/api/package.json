@@ -16,6 +16,7 @@
     "db:migrate": "tsx src/db/migrate-cli.ts",
     "db:seed": "tsx src/db/seed-cli.ts",
     "db:import-popular": "tsx src/db/import-popular-cli.ts",
+    "db:backfill-facts": "tsx src/db/backfill-facts-cli.ts",
     "admin:role": "tsx src/db/role-cli.ts",
     "email:preview": "tsx src/lib/email/preview-cli.ts preview",
     "email:test": "tsx src/lib/email/preview-cli.ts send"

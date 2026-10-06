@@ -9,6 +9,15 @@ import { createAuthMailer } from './modules/auth/mailer';
 import { createBacklogService } from './modules/backlog/service';
 import { createDiaryService } from './modules/diary/service';
 import { createAuthService } from './modules/auth/service';
+import {
+  createAvailabilityService,
+  createAvailabilitySources,
+  type AvailabilitySources,
+} from './modules/availability/service';
+import { createMusicLinkResolver } from './modules/availability/music-links';
+import { createSongLinkClient } from './modules/availability/songlink';
+import { createSpotifyClient } from './modules/availability/spotify';
+import { ProviderHttpClient } from './modules/catalog-import/http';
 import { createProviderRegistry, type ProviderRegistry } from './modules/catalog-import/registry';
 import { createCommentsService } from './modules/comments/service';
 import { createDiscoveryService } from './modules/discovery/service';
@@ -40,6 +49,8 @@ export interface ServiceDeps {
   email: EmailSender;
   /** Metadata providers; defaults to those enabled by config (tests inject fakes). */
   providers?: ProviderRegistry;
+  /** Where films are streamed and albums heard; defaults to what the providers and config offer. */
+  availabilitySources?: AvailabilitySources;
   /** Uploaded files; defaults to the configured driver (tests use memory). */
   storage?: ObjectStorage;
   log?: { warn(obj: object, msg: string): void };
@@ -113,12 +124,51 @@ export function createServices(deps: ServiceDeps) {
     moods,
     discussions,
   });
+  const providers = deps.providers ?? createProviderRegistry(deps.config.catalog, deps.db);
   const catalogImport = createCatalogImportService({
     db: deps.db,
     jobs: deps.jobs,
-    providers: deps.providers ?? createProviderRegistry(deps.config.catalog, deps.db),
+    providers,
     media,
     log: deps.log,
+  });
+  const availability = createAvailabilityService({
+    db: deps.db,
+    sources:
+      deps.availabilitySources ??
+      createAvailabilitySources(
+        providers,
+        deps.config.catalog.musicLinks
+          ? createMusicLinkResolver({
+              // The streaming service's free search finds its own page for an album or song.
+              deezer: new ProviderHttpClient({
+                provider: 'deezer',
+                baseUrl: 'https://api.deezer.com',
+                ratePerSecond: 5,
+                burst: 5,
+                timeoutMs: 6_000,
+                retries: 1,
+              }),
+              spotify: deps.config.catalog.spotify
+                ? createSpotifyClient(deps.config.catalog.spotify)
+                : null,
+              // The link lookup that knows every service needs a key (its keyless access is gone).
+              songLink: deps.config.catalog.songLinkApiKey
+                ? createSongLinkClient(
+                    new ProviderHttpClient({
+                      provider: 'songlink',
+                      baseUrl: 'https://api.song.link',
+                      secretParams: { key: deps.config.catalog.songLinkApiKey },
+                      ratePerSecond: 1,
+                      burst: 3,
+                      timeoutMs: 8_000,
+                      retries: 1,
+                    }),
+                  )
+                : null,
+            })
+          : null,
+      ),
   });
   const imports = createImportsService({
     db: deps.db,
@@ -144,6 +194,7 @@ export function createServices(deps: ServiceDeps) {
     moderationMailer,
     moderation,
     media,
+    availability,
     people,
     search,
     discovery,
@@ -188,6 +239,7 @@ export function createJobHandlers(services: Services): JobHandlers {
     },
     [JobName.CatalogRefresh]: async () => {
       await services.catalogImport.refreshStale();
+      await services.availability.prune();
     },
     [JobName.SocialReconcile]: async () => {
       await services.social.reconcileStats();

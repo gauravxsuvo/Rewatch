@@ -20,3 +20,4 @@ export * from './taste';
 export * from './moods';
 export * from './recommendations';
 export * from './imports';
+export * from './availability';

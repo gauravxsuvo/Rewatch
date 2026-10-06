@@ -2,6 +2,7 @@ import {
   MEDIA_SORTS,
   SLUGGED_KINDS,
   type GenreList,
+  type LanguageList,
   type MediaSort,
   type MediaSummary,
   type Page,
@@ -19,6 +20,7 @@ import { NextArrow } from '@/components/ui/icons';
 import { apiServer } from '@/lib/api/server';
 import { cn } from '@/lib/cn';
 import { browseHref, DECADES, decadeLabel, SORT_LABEL, type BrowseFilters } from '@/lib/discovery';
+import { factParams, hasFacts, parseFacts } from '@/lib/facts';
 import { cleanQuery, searchHref } from '@/lib/search';
 
 export const metadata: Metadata = {
@@ -41,6 +43,7 @@ async function Results({ filters }: { filters: BrowseFilters }) {
   if (genre) query.set('genre', genre);
   if (sort) query.set('sort', sort);
   if (decade) query.set('decade', String(decade));
+  for (const [key, value] of Object.entries(factParams(filters))) query.set(key, value);
   if (cursor) query.set('cursor', cursor);
   const page = await apiServer<Page<MediaSummary>>(`/media?${query}`).catch(() => null);
   const square = kind === 'album' || kind === 'track';
@@ -57,6 +60,7 @@ async function Results({ filters }: { filters: BrowseFilters }) {
           <p className="font-display text-2xl">Nothing here yet.</p>
           <p className="mt-2 text-muted">
             Try another genre, decade or kind
+            {hasFacts(filters) ? ', or fewer language and rating filters' : ''}
             {sort === 'rating' ? ' (top rated needs three ratings)' : ''}.
           </p>
           <div className="mt-6 flex justify-center">
@@ -109,9 +113,20 @@ export default async function BrowsePage({ searchParams }: PageProps<'/browse'>)
   const rawDecade = Number(single(params.decade));
   const decade = (DECADES as readonly number[]).includes(rawDecade) ? rawDecade : undefined;
   const cursor = single(params.cursor);
-  const filters: BrowseFilters = { kind, genre, sort, decade, cursor };
+  const facts = parseFacts({
+    language: single(params.language),
+    rated: single(params.rated),
+    explicit: single(params.explicit),
+  });
+  const filters: BrowseFilters = { kind, genre, sort, decade, ...facts, cursor };
 
-  const genres = await apiServer<GenreList>(`/genres${kind ? `?kind=${kind}` : ''}`);
+  const [genres, languages] = await Promise.all([
+    apiServer<GenreList>(`/genres${kind ? `?kind=${kind}` : ''}`),
+    // The filter still works without its list: a failed read leaves the menu with only "Any".
+    apiServer<LanguageList>(`/languages${kind ? `?kind=${kind}` : ''}`).catch((): LanguageList => ({
+      items: [],
+    })),
+  ]);
   const activeGenre = genres.items.find((g) => g.slug === genre);
 
   return (
@@ -150,7 +165,16 @@ export default async function BrowsePage({ searchParams }: PageProps<'/browse'>)
           return (
             <Link
               key={tab.label}
-              href={browseHref({ kind: tab.kind, sort, decade })}
+              href={browseHref({
+                kind: tab.kind,
+                sort,
+                decade,
+                language: facts.language,
+                // Ratings are for films and series, lyrics for albums: each goes where it can be used.
+                rated: tab.kind === 'album' ? undefined : facts.rated,
+                explicit:
+                  tab.kind === undefined || tab.kind === 'album' ? facts.explicit : undefined,
+              })}
               aria-current={current ? 'page' : undefined}
               className={cn(
                 '-mb-px shrink-0 border-b-2 pb-3 text-sm font-medium transition-colors',
@@ -163,7 +187,7 @@ export default async function BrowsePage({ searchParams }: PageProps<'/browse'>)
         })}
       </nav>
 
-      <BrowseFilterBar genres={genres.items} filters={filters} />
+      <BrowseFilterBar genres={genres.items} languages={languages.items} filters={filters} />
 
       <div className="mt-10">
         {/* Keyed by the filters, so changing one shows the skeleton again. */}

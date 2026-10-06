@@ -117,6 +117,20 @@ describe('search: works', () => {
     expect(result.works.map((work) => work.id)).toContain(id);
   });
 
+  it('searches by a single letter or digit: the title that is it, then the words that start with it', async () => {
+    const letter = await film('Q');
+    const digit = await film('7');
+    expect((await find(null, 'q')).works[0]!.id).toBe(letter);
+    expect((await find(null, '  q  ')).works[0]!.id).toBe(letter);
+    expect((await find(null, '7')).works[0]!.id).toBe(digit);
+    // Every kind of result answers a single letter, from its own endpoint too.
+    for (const type of ['works', 'songs', 'artists', 'people', 'members', 'lists', 'reviews']) {
+      const res = await as(null).get(`/v1/search/${type}?q=a`);
+      expect(res.statusCode, `${type}: ${res.body}`).toBe(200);
+      expect(res.json<Page<unknown>>().items.length, type).toBeLessThanOrEqual(20);
+    }
+  });
+
   it('leaves out adult works, merged works, seasons and episodes', async () => {
     const w = word('hide');
     const shown = await film(`${w} shown`);
@@ -133,26 +147,27 @@ describe('search: works', () => {
     expect((await find(null, w)).works.map((work) => work.id)).toEqual([shown]);
   });
 
-  it('ranks tracks below albums and honours the kind filter', async () => {
+  it('keeps songs out of works unless a kind is named, and honours the kind filter', async () => {
     const w = word('trk');
     const { album, tracks } = await works.album(2);
     await sql(`UPDATE media SET title = $2 WHERE id = $1`, [album, `${w} album`]);
     await sql(`UPDATE media SET title = $2 WHERE id = $1`, [tracks[0], `${w} track`]);
     const f = await film(`${w} film`);
-    const all = (await find(null, w)).works;
-    expect(all.map((work) => work.id).slice(-1)).toEqual([tracks[0]]);
-    expect(new Set(all.map((work) => work.id))).toEqual(new Set([album, tracks[0], f]));
+    const all = await find(null, w);
+    expect(new Set(all.works.map((work) => work.id))).toEqual(new Set([album, f]));
+    expect(all.songs.map((song) => song.id)).toEqual([tracks[0]]);
     expect((await find(null, w, '&kind=album')).works.map((work) => work.id)).toEqual([album]);
+    // Naming the kind still reaches songs through works, as it always did.
     expect((await find(null, w, '&kind=track')).works.map((work) => work.id)).toEqual([tracks[0]]);
   });
 
-  it('is safe against query syntax and refuses queries that are too short', async () => {
+  it('is safe against query syntax and refuses nothing, spaces and too much', async () => {
     for (const q of ['&|!():*<>', "'; DROP TABLE media; --", '\\\\', '%_%', '"quoted"']) {
       const res = await as(null).get(`/v1/search?q=${encodeURIComponent(q)}`);
       expect(res.statusCode, `${q}: ${res.body}`).toBe(200);
     }
     expect((await find(null, '&&&')).works).toEqual([]);
-    for (const q of ['', ' ', 'a', ' a ']) {
+    for (const q of ['', ' ', '   ']) {
       const res = await as(null).get(`/v1/search?q=${encodeURIComponent(q)}`);
       expect(res.statusCode, q).toBe(400);
     }
@@ -238,7 +253,15 @@ describe('search: works', () => {
     for (let index = 0; index < 4; index++) await film(`${w} ${index}`);
     const both = await find(null, w, '&types=works,people&limit=3');
     expect(both.works).toHaveLength(3);
-    expect(both.more).toMatchObject({ works: true, people: false, members: false });
+    expect(both.more).toMatchObject({
+      works: true,
+      songs: false,
+      artists: false,
+      people: false,
+      members: false,
+    });
+    expect(both.songs).toEqual([]);
+    expect(both.artists).toEqual([]);
     expect(both.members).toEqual([]);
     const only = await find(null, w, '&types=people');
     expect(only.works).toEqual([]);
@@ -255,6 +278,183 @@ describe('search: people', () => {
     await sql(`UPDATE people SET merged_into_id = $2 WHERE id = $1`, [gone, real]);
     const result = await find(null, `zoe ${w}`);
     expect(result.people.map((person: PersonSummary) => person.id)).toEqual([real]);
+  });
+});
+
+describe('search: songs', () => {
+  /** An album with one track per title, named as given. */
+  const songsNamed = async (...titles: string[]) => {
+    const made = await works.album(titles.length);
+    for (const [index, title] of titles.entries()) {
+      await sql(`UPDATE media SET title = $2 WHERE id = $1`, [made.tracks[index], title]);
+    }
+    return made;
+  };
+
+  it('finds a song by its title, with its artist as the byline', async () => {
+    const w = word('ballad');
+    const singer = await works.person(`Ada ${w}`);
+    const { tracks } = await songsNamed(`${w} Lullaby`, 'Unrelated');
+    await works.credit(tracks[0]!, singer, 'artist');
+    await sql(`UPDATE media_credits SET is_primary = true WHERE media_id = $1`, [tracks[0]]);
+    const result = await find(null, `${w} lull`);
+    expect(result.songs.map((song) => song.id)).toEqual([tracks[0]]);
+    expect(result.songs[0]).toMatchObject({ kind: 'track', byline: `Ada ${w}` });
+    expect(result.works).toEqual([]);
+    const page = await as(null).get(`/v1/search/songs?q=${w}`);
+    expect(page.json<Page<MediaSummary>>().items.map((song) => song.id)).toEqual([tracks[0]]);
+  });
+
+  it('finds the songs of an artist by the name: the better known album first, featured ones last', async () => {
+    const w = word('chorus');
+    const singer = await works.person(`${w} Voss`);
+    const loved = await songsNamed('Moonlight', 'Harbour');
+    const quiet = await songsNamed('Duet');
+    await works.credit(loved.tracks[0]!, singer, 'artist');
+    await works.credit(loved.tracks[1]!, singer, 'artist');
+    await works.credit(quiet.tracks[0]!, singer, 'featured_artist');
+    // Only an album keeps engagement; its songs share it.
+    await setPopularity(loved.album, 5_000);
+    const expected = [...loved.tracks, ...quiet.tracks];
+    // None of the titles holds the name: only the credit finds them.
+    expect((await find(null, `${w} voss`)).songs.map((song) => song.id)).toEqual(expected);
+    // A part of the name is enough, and counts for less than the whole name.
+    expect((await find(null, w)).songs.map((song) => song.id)).toEqual(expected);
+    // Words in any order.
+    expect((await find(null, `VOSS ${w}`)).songs.map((song) => song.id)).toHaveLength(3);
+  });
+
+  it('puts a song with the title above a song only credited to the name', async () => {
+    const w = word('anthem');
+    const band = await works.person(`${w} Band`);
+    const { album, tracks } = await songsNamed(w, 'Other song');
+    await works.credit(tracks[1]!, band, 'artist');
+    await setPopularity(album, 5_000);
+    expect((await find(null, w)).songs.map((song) => song.id)).toEqual([tracks[0], tracks[1]]);
+  });
+
+  it('finds the albums of an artist in works, and not through other kinds of credit', async () => {
+    const w = word('vinyl');
+    const singer = await works.person(`${w} Reed`);
+    const director = await works.person(`${w} Reed Junior`);
+    const { album } = await works.album(1);
+    const other = await works.album(1);
+    const f = await film('A film without the name');
+    await works.credit(album, singer, 'artist');
+    await works.credit(other.album, director, 'director');
+    await works.credit(f, singer, 'artist');
+    // The album of a singer: not an album a director was credited on, and never a film.
+    expect((await find(null, `${w} reed`)).works.map((work) => work.id)).toEqual([album]);
+  });
+
+  it('leaves out credits of merged people, and works that are adult or merged', async () => {
+    const w = word('ghost');
+    const live = await works.person(`${w} Live`);
+    const dup = await works.person(`${w} Live Duplicate`);
+    await sql(`UPDATE people SET merged_into_id = $2 WHERE id = $1`, [dup, live]);
+    const { tracks } = await songsNamed('Shown', 'Adult', 'By the duplicate');
+    await works.credit(tracks[0]!, live, 'artist');
+    await works.credit(tracks[1]!, live, 'artist');
+    await works.credit(tracks[2]!, dup, 'artist');
+    await sql(`UPDATE media SET is_adult = true WHERE id = $1`, [tracks[1]]);
+    expect((await find(null, `${w} live`)).songs.map((song) => song.id)).toEqual([tracks[0]]);
+  });
+
+  it('does not read a short word as a name, unless it is the whole name', async () => {
+    const exact = await works.person('Qzx');
+    const longer = await works.person('Qzxo Quartet');
+    const { tracks } = await songsNamed('First', 'Second');
+    await works.credit(tracks[0]!, exact, 'artist');
+    await works.credit(tracks[1]!, longer, 'artist');
+    expect((await find(null, 'qzx')).songs.map((song) => song.id)).toEqual([tracks[0]]);
+    // With more letters, the longer name is a match too.
+    expect((await find(null, 'qzxo')).songs.map((song) => song.id)).toEqual([tracks[1]]);
+  });
+
+  it('pages songs like any other result', async () => {
+    const w = word('cassette');
+    const { tracks } = await songsNamed(
+      ...Array.from({ length: 25 }, (_, index) => `${w} ${index}`),
+    );
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    let pages = 0;
+    do {
+      const res = await as(null).get(
+        `/v1/search/songs?q=${w}&limit=10${cursor ? `&cursor=${cursor}` : ''}`,
+      );
+      expect(res.statusCode, res.body).toBe(200);
+      const page: Page<MediaSummary> = res.json();
+      seen.push(...page.items.map((item) => item.id));
+      cursor = page.nextCursor;
+      pages += 1;
+    } while (cursor);
+    expect(pages).toBe(3);
+    expect(new Set(seen)).toEqual(new Set(tracks));
+  });
+
+  it('is what the pickers offer too: /media?q= still finds songs', async () => {
+    const w = word('jukebox');
+    const { tracks } = await songsNamed(`${w} tune`);
+    const res = await as(null).get(`/v1/media?q=${w}`);
+    expect(res.json<Page<MediaSummary>>().items.map((item) => item.id)).toEqual(tracks);
+  });
+});
+
+describe('search: artists and cast and crew', () => {
+  const setup = async (name: string) => {
+    const w = word(name);
+    const { tracks } = await works.album(1);
+    const f = await film(`A film of ${w}`);
+    const singer = await works.person(`${w} Singer`);
+    const actor = await works.person(`${w} Actor`);
+    const both = await works.person(`${w} Both`);
+    const nobody = await works.person(`${w} Nobody`);
+    await works.credit(tracks[0]!, singer, 'artist');
+    await works.credit(tracks[0]!, both, 'songwriter');
+    await works.credit(f, actor, 'cast');
+    await works.credit(f, both, 'cast');
+    return { w, singer, actor, both, nobody };
+  };
+  const ids = (people: PersonSummary[]) => new Set(people.map((person) => person.id));
+
+  it('finds the people credited on music as artists, and everyone else as cast and crew', async () => {
+    const { w, singer, actor, both, nobody } = await setup('quartz');
+    const result = await find(null, w);
+    expect(ids(result.artists)).toEqual(new Set([singer, both]));
+    // A person with both kinds of credit is in both; one with no credit yet is crew.
+    expect(ids(result.people)).toEqual(new Set([actor, both, nobody]));
+  });
+
+  it('serves each as a page of its own', async () => {
+    const { w, singer, actor, both, nobody } = await setup('mango');
+    const artists = await as(null).get(`/v1/search/artists?q=${w}`);
+    expect(artists.statusCode, artists.body).toBe(200);
+    expect(ids(artists.json<Page<PersonSummary>>().items)).toEqual(new Set([singer, both]));
+    const people = await as(null).get(`/v1/search/people?q=${w}`);
+    expect(ids(people.json<Page<PersonSummary>>().items)).toEqual(new Set([actor, both, nobody]));
+    const only = await find(null, w, '&types=artists');
+    expect(ids(only.artists)).toEqual(new Set([singer, both]));
+    expect(only.people).toEqual([]);
+  });
+
+  it('keeps the people pickers on everyone', async () => {
+    const { w, singer, actor, both, nobody } = await setup('tundra');
+    const res = await as(null).get(`/v1/people?q=${w}`);
+    expect(ids(res.json<Page<PersonSummary>>().items)).toEqual(
+      new Set([singer, actor, both, nobody]),
+    );
+  });
+
+  it('puts the whole name first, and leaves out merged-away people', async () => {
+    const w = word('virtuoso');
+    const { tracks } = await works.album(1);
+    const exact = await works.person(w);
+    const looser = await works.person(`${w} and the Others`);
+    const gone = await works.person(`${w} Duplicate`);
+    for (const person of [exact, looser, gone]) await works.credit(tracks[0]!, person, 'artist');
+    await sql(`UPDATE people SET merged_into_id = $2 WHERE id = $1`, [gone, exact]);
+    expect((await find(null, w)).artists.map((person) => person.id)).toEqual([exact, looser]);
   });
 });
 
@@ -450,6 +650,22 @@ describe('search: reviews', () => {
     expect(hit.snippet).toContain(w);
     expect(hit.snippet.length).toBeLessThan(300);
     expect(hit.media.title).toBeTruthy();
+  });
+
+  it('searches the text of reviews from a word of two letters, not from a single letter', async () => {
+    const w = word('zzr');
+    const author = await signup(ctx().app);
+    await write(author, `The ${w} sequence is unforgettable.`);
+    // One letter starts a word in almost every review: nothing useful, and costly to rank.
+    expect((await find(null, 'z')).reviews).toEqual([]);
+    expect((await as(null).get('/v1/search/reviews?q=z')).json<Page<ReviewHit>>()).toEqual({
+      items: [],
+      nextCursor: null,
+    });
+    expect((await find(null, 'z z')).reviews).toEqual([]);
+    // Two letters, or a longer word anywhere in the query, search them.
+    expect((await find(null, 'zz')).reviews.length).toBeGreaterThan(0);
+    expect((await find(null, `z ${w}`)).reviews).toHaveLength(1);
   });
 
   it('never finds a review that contains spoilers', async () => {

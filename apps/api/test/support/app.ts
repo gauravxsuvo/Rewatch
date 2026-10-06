@@ -5,6 +5,7 @@ import { createDatabase, type DatabaseHandle } from '../../src/db/client';
 import { InlineJobQueue } from '../../src/jobs/inline';
 import { MemoryEmailSender } from '../../src/lib/email/sender';
 import { MemoryStorage } from '../../src/lib/storage';
+import type { AvailabilitySources } from '../../src/modules/availability/service';
 import type { ProviderRegistry } from '../../src/modules/catalog-import/registry';
 import { createJobHandlers } from '../../src/services';
 import { createDatabaseFromTemplate, databaseUrl, dropTestDatabase } from './database';
@@ -28,6 +29,8 @@ export interface TestAppOptions {
   onRoute?: AppDependencies['onRoute'];
   /** Metadata providers (default: none, so tests never touch the network). */
   providers?: ProviderRegistry;
+  /** Where films are streamed and albums heard (default: nowhere, so tests never touch the network). */
+  availabilitySources?: AvailabilitySources;
   /**
    * How long one database statement may run (default 15 s, the API's). For a test of work that
    * runs in the background worker in production, which allows 120 s (`worker-runtime.ts`).
@@ -77,6 +80,11 @@ export function useTestApp(options: TestAppOptions = {}): () => TestContext {
       jobs,
       email: mail,
       providers: options.providers ?? new Map(),
+      availabilitySources: options.availabilitySources ?? {
+        watchProviders: null,
+        streamingLinks: null,
+        musicLinks: null,
+      },
       storage,
       logger: false,
       configure: options.configure,

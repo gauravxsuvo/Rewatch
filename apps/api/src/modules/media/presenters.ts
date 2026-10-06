@@ -73,5 +73,7 @@ export function toSummary(row: SummaryRow, byline: string | null): MediaSummary 
     position: row.position,
     byline,
     address: { kind: row.address_kind, slug: row.address_slug, path: row.address_path },
+    // Lyrics are a fact of music only: other kinds do not carry the key at all.
+    ...(row.kind === 'album' || row.kind === 'track' ? { explicit: row.explicit ?? null } : {}),
   };
 }

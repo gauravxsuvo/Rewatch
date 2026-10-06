@@ -128,6 +128,15 @@ const baseEnvSchema = z.object({
     .pipe(z.array(z.email())),
   /** Enqueue a starter set of well-known works while the catalog is nearly empty. */
   CATALOG_BOOTSTRAP: booleanString.optional(),
+  /** Ask the music store for each album's lyrics marking and store id when it is imported (default on). */
+  CATALOG_MUSIC_ENRICH: booleanString.optional(),
+  /** Look up the music services an album or song is on when its page is opened (default: on with MusicBrainz). */
+  CATALOG_MUSIC_LINKS: booleanString.optional(),
+  /** A Spotify app's client id and secret: with both, an album's or song's Spotify page is found (the catalogue is read, nobody signs in). */
+  SPOTIFY_CLIENT_ID: z.string().trim().min(1).optional(),
+  SPOTIFY_CLIENT_SECRET: z.string().trim().min(1).optional(),
+  /** Key for the link lookup that knows every music service (without one, links come from the store and Deezer, and the rest are searches). */
+  SONGLINK_API_KEY: z.string().trim().min(1).optional(),
   /** Enabled metadata providers, comma separated (`fixture` works offline). */
   CATALOG_PROVIDERS: z
     .string()
@@ -169,6 +178,13 @@ const envSchema = baseEnvSchema.superRefine((env, ctx) => {
       code: 'custom',
       path: ['MUSICBRAINZ_USER_AGENT'],
       message: 'Required when CATALOG_PROVIDERS includes musicbrainz',
+    });
+  }
+  if (!env.SPOTIFY_CLIENT_ID !== !env.SPOTIFY_CLIENT_SECRET) {
+    ctx.addIssue({
+      code: 'custom',
+      path: [env.SPOTIFY_CLIENT_ID ? 'SPOTIFY_CLIENT_SECRET' : 'SPOTIFY_CLIENT_ID'],
+      message: 'SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET are set together',
     });
   }
   const storage = storageDriver(env);
@@ -267,6 +283,13 @@ export interface CatalogConfig {
   providers: Array<(typeof CATALOG_PROVIDERS)[number]>;
   tmdbApiKey?: string;
   musicBrainzUserAgent?: string;
+  /** Ask the music store about each imported album (lyrics marking, store id). */
+  musicEnrichment?: boolean;
+  /** Look up the music services an album or song is on (an outside lookup, cached for two weeks). */
+  musicLinks?: boolean;
+  songLinkApiKey?: string;
+  /** Credentials of a Spotify app (client credentials flow). */
+  spotify?: { clientId: string; clientSecret: string };
 }
 
 export interface SessionConfig {
@@ -319,6 +342,13 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       providers: [...new Set(env.CATALOG_PROVIDERS)],
       tmdbApiKey: env.TMDB_API_KEY,
       musicBrainzUserAgent: env.MUSICBRAINZ_USER_AGENT,
+      musicEnrichment: env.CATALOG_MUSIC_ENRICH ?? true,
+      musicLinks: env.CATALOG_MUSIC_LINKS ?? env.CATALOG_PROVIDERS.includes('musicbrainz'),
+      songLinkApiKey: env.SONGLINK_API_KEY,
+      spotify:
+        env.SPOTIFY_CLIENT_ID && env.SPOTIFY_CLIENT_SECRET
+          ? { clientId: env.SPOTIFY_CLIENT_ID, clientSecret: env.SPOTIFY_CLIENT_SECRET }
+          : undefined,
     },
   };
 }

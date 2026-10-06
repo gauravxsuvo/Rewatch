@@ -104,7 +104,8 @@ export function createPeopleService({ db, media }: { db: DbExecutor; media: Medi
     async search(q: string, limit: number): Promise<Page<PersonSummary>> {
       const terms = parseSearch(q);
       if (!terms) return { items: [], nextCursor: null };
-      const rows = await searchRepository.people(db, terms, {
+      // A picker offers everyone: singers and cast alike.
+      const rows = await searchRepository.people(db, terms, null, {
         offset: 0,
         limit: Math.min(limit, SEARCH_LIMIT_MAX),
       });

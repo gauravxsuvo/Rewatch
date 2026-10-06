@@ -1,7 +1,14 @@
-import type { SluggedKind } from '@rewatch/contracts';
+import { MUSIC_ROLES, type SluggedKind } from '@rewatch/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import type { DbExecutor } from '../../db/client';
-import { SUMMARY_COLUMNS, SUMMARY_JOINS, VISIBLE, type SummaryRow } from '../media/repository';
+import {
+  factsFilter,
+  SUMMARY_COLUMNS,
+  SUMMARY_JOINS,
+  VISIBLE,
+  type FactsFilter,
+  type SummaryRow,
+} from '../media/repository';
 import { PERSON_COLUMNS, type PersonRowView } from '../people/repository';
 import { notBlockedWith, VISIBLE_USER } from '../social/repository';
 import { profileVisibleTo, sectionAllows } from '../social/visibility-sql';
@@ -46,13 +53,54 @@ async function wordsSuffice(db: DbExecutor, from: SQL): Promise<boolean> {
   return result.rows[0]!.n >= ENOUGH;
 }
 
-/** What searching for works may return unless the caller names a kind. */
-const WORK_KINDS = ['film', 'series', 'album', 'track'] as const;
+/**
+ * What searching for works returns unless the caller names a kind. Tracks are `songs` and
+ * are searched on their own (ADR-077); naming `track` here still finds them.
+ */
+const WORK_KINDS = ['film', 'series', 'album'] as const;
 
-export interface WorkFilter {
+export interface WorkFilter extends FactsFilter {
+  /** One kind. */
   kind?: SluggedKind;
+  /** Or these kinds (a picker offers songs too); `WORK_KINDS` when neither is given. */
+  kinds?: readonly SluggedKind[];
   genre?: string;
 }
+
+/** The roles of the people who make a piece of music: singers, bands, songwriters, performers. */
+const musicRoles = sql.join(
+  MUSIC_ROLES.map((role) => sql`${role}`),
+  sql`, `,
+);
+
+/**
+ * How much a credit on a work counts when the typed words name the person: the whole name
+ * is worth more than a part of it, and a featured artist less than the main one. Below an
+ * exact title (3.5), so a song called like the artist still comes first.
+ */
+const CREDIT_EXACT = 2.2;
+const CREDIT_WORDS = 1.2;
+const CREDIT_FEATURED = 0.5;
+/** The people whose music is looked up by name: the best matches, so a short word costs what a long one does. */
+const CREDIT_PEOPLE = 20;
+
+/** Whom a people search is for: those credited on music, or the cast and crew of everything else. */
+export type PeopleScope = 'artists' | 'crew';
+
+const creditOn = (inMusic: boolean) => sql`EXISTS (
+  SELECT 1 FROM media_credits mc
+  WHERE mc.person_id = p.id AND mc.role ${inMusic ? sql`` : sql`NOT`} IN (${musicRoles}))`;
+
+/**
+ * The people of a scope; one who has both kinds of credit is in both. A person with no credit
+ * yet is crew. No scope is everyone (the pickers).
+ */
+const inScope = (scope: PeopleScope | null) =>
+  scope === null
+    ? sql`true`
+    : scope === 'artists'
+      ? creditOn(true)
+      : sql`(${creditOn(false)} OR NOT ${creditOn(true)})`;
 
 export interface PageWindow {
   limit: number;
@@ -78,8 +126,63 @@ export type ReviewHitRow = {
   published_at: string;
 };
 
+/**
+ * Whose engagement ranks a work: its own, or for a track its album's (only top-level works keep
+ * a stats row), so the songs of a loved album come before the songs of one nobody has opened.
+ */
+const statsOf = sql.raw('coalesce(m.parent_id, m.id)');
+
+/** The most works whose credited artists are looked up for one search. */
+const CREDITED_MAX = 1000;
+
+/**
+ * The works credited to people whose name the typed words are: a few people (`CREDIT_PEOPLE`),
+ * then what they made, the better known first, each with how much that credit is worth. A
+ * short word is a title more often than a name, so below four letters only a whole name counts.
+ */
+async function creditedWorks(
+  db: DbExecutor,
+  terms: SearchTerms,
+  wanted: readonly SluggedKind[],
+): Promise<Array<{ id: string; weight: number }>> {
+  const kinds = sql`m.kind IN (${sql.join(
+    wanted.map((kind) => sql`${kind}`),
+    sql`, `,
+  )})`;
+  const name = normalised(sql`p.name`);
+  const wholeNameOnly = terms.needle.length < 4 ? sql`AND ${name} = ${terms.needle}` : sql``;
+  const result = await db.execute<{ media_id: string; weight: number }>(sql`
+    WITH who AS MATERIALIZED (
+      SELECT p.id,
+        CASE WHEN ${name} = ${terms.needle} THEN ${CREDIT_EXACT}::float8
+             ELSE ${CREDIT_WORDS}::float8 END AS weight
+      FROM people p
+      WHERE p.merged_into_id IS NULL AND p.search_vector @@ ${tsQuery(terms)} ${wholeNameOnly}
+      ORDER BY weight DESC, similarity(immutable_unaccent(lower(p.name)), ${terms.needle}) DESC, p.id
+      LIMIT ${CREDIT_PEOPLE}
+    )
+    SELECT c.media_id,
+      max(w.weight - CASE WHEN c.role = 'featured_artist' THEN ${CREDIT_FEATURED}::float8 ELSE 0 END)::float8 AS weight
+    FROM who w
+    JOIN media_credits c ON c.person_id = w.id AND c.role IN (${musicRoles})
+    JOIN media m ON m.id = c.media_id AND m.kind IN ('album', 'track') AND ${VISIBLE} AND ${kinds}
+    LEFT JOIN media_stats st ON st.media_id = ${statsOf}
+    GROUP BY c.media_id, st.popularity_score
+    ORDER BY weight DESC, coalesce(st.popularity_score, 0) DESC, c.media_id
+    LIMIT ${CREDITED_MAX}
+  `);
+  return result.rows.map((row) => ({ id: row.media_id, weight: Number(row.weight) }));
+}
+
 export const searchRepository = {
-  /** Films, series, albums and tracks whose title (or original title) matches. */
+  creditedWorks,
+
+  /**
+   * Films, series, albums or tracks (one kind when the filter names it) whose title (or original
+   * title) matches. Albums and tracks are also found by the name of an artist credited on them:
+   * a few people whose name matches the words, then every work they made, ranked below an exact
+   * title and above a loose one (ADR-077).
+   */
   async works(
     db: DbExecutor,
     terms: SearchTerms,
@@ -88,42 +191,68 @@ export const searchRepository = {
   ): Promise<SummaryRow[]> {
     const title = normalised(sql`m.title`);
     const folded = sql`immutable_unaccent(lower(m.title))`;
-    const kinds = filter.kind
-      ? sql`m.kind = ${filter.kind}`
-      : sql`m.kind IN (${sql.join(
-          WORK_KINDS.map((kind) => sql`${kind}`),
-          sql`, `,
-        )})`;
+    const wanted: readonly SluggedKind[] = filter.kind
+      ? [filter.kind]
+      : (filter.kinds ?? WORK_KINDS);
+    const kinds = sql`m.kind IN (${sql.join(
+      wanted.map((kind) => sql`${kind}`),
+      sql`, `,
+    )})`;
     const genre = filter.genre
       ? sql`AND EXISTS (SELECT 1 FROM media_genres mg JOIN genres g ON g.id = mg.genre_id
           WHERE mg.media_id = m.id AND g.slug = ${filter.genre})`
       : sql``;
+    // Genre and facts narrow every read of the works: the probe, the credited ones and the page.
+    const narrowed = sql`${genre} ${factsFilter(filter)}`;
     const year = terms.year
       ? sql`+ CASE WHEN m.release_year = ${terms.year} THEN 1.5 ELSE 0 END`
       : sql``;
     const strict = await wordsSuffice(
       db,
-      sql`FROM media m WHERE ${VISIBLE} AND ${kinds} ${genre}
+      sql`FROM media m WHERE ${VISIBLE} AND ${kinds} ${narrowed}
             AND m.search_vector @@ ${tsQuery(terms)}`,
     );
-    const result = await db.execute<SummaryRow>(sql`
-      WITH hits AS (
-        SELECT m.id,
+    // The music side of a search: only albums and tracks have credited artists to look up.
+    const credited = wanted.some((kind) => kind === 'album' || kind === 'track')
+      ? await creditedWorks(db, terms, wanted)
+      : [];
+    const score = sql`
           CASE WHEN ${title} = ${terms.fullNeedle} THEN 3.5
                WHEN ${title} = ${terms.needle} THEN 2.5 ELSE 0 END
           + CASE WHEN ${title} LIKE ${likePrefix(terms.needle)} THEN 1.2 ELSE 0 END
           + ts_rank(m.search_vector, ${tsQuery(terms)}) * 2
           + similarity(${folded}, ${terms.needle}) * 2
           ${year}
-          + ln(1 + coalesce(st.popularity_score, 0)) / 8
-          - CASE WHEN m.kind = 'track' THEN 1.0 ELSE 0 END AS score
+          + ln(1 + coalesce(st.popularity_score, 0)) / 8`;
+    // With credited works in hand, they join the title matches (an OR of indexed conditions) and
+    // add their weight to the score; without, the query is the plain title search.
+    const ids = sql`${sql.param(credited.map((work) => work.id))}::uuid[]`;
+    const weights = sql`${sql.param(credited.map((work) => work.weight))}::float8[]`;
+    const hits =
+      credited.length > 0
+        ? sql`
+      WITH hits AS (
+        SELECT m.id, ${score} + coalesce(cr.weight, 0) AS score
         FROM media m
-        LEFT JOIN media_stats st ON st.media_id = m.id
-        WHERE ${VISIBLE} AND ${kinds} ${genre}
+        LEFT JOIN media_stats st ON st.media_id = ${statsOf}
+        LEFT JOIN unnest(${ids}, ${weights}) AS cr(media_id, weight) ON cr.media_id = m.id
+        WHERE ${VISIBLE} AND ${kinds} ${narrowed}
+          AND (${matching(strict, sql`m.search_vector`, folded, terms)} OR m.id = ANY(${ids}))
+        ORDER BY score DESC, m.id
+        LIMIT ${window.limit + 1} OFFSET ${window.offset}
+      )`
+        : sql`
+      WITH hits AS (
+        SELECT m.id, ${score} AS score
+        FROM media m
+        LEFT JOIN media_stats st ON st.media_id = ${statsOf}
+        WHERE ${VISIBLE} AND ${kinds} ${narrowed}
           AND ${matching(strict, sql`m.search_vector`, folded, terms)}
         ORDER BY score DESC, m.id
         LIMIT ${window.limit + 1} OFFSET ${window.offset}
-      )
+      )`;
+    const result = await db.execute<SummaryRow>(sql`
+      ${hits}
       SELECT ${SUMMARY_COLUMNS}
       FROM hits h JOIN media m ON m.id = h.id ${SUMMARY_JOINS}
       ORDER BY h.score DESC, m.id
@@ -131,13 +260,22 @@ export const searchRepository = {
     return result.rows;
   },
 
-  /** People, bands and studios by name. */
-  async people(db: DbExecutor, terms: SearchTerms, window: PageWindow): Promise<PersonRowView[]> {
+  /**
+   * People and bands by name, of one scope: `artists` are those credited on music, `crew` the
+   * cast, crew and studios of everything else (see `inScope`), or `null` for everyone.
+   */
+  async people(
+    db: DbExecutor,
+    terms: SearchTerms,
+    scope: PeopleScope | null,
+    window: PageWindow,
+  ): Promise<PersonRowView[]> {
     const name = normalised(sql`p.name`);
     const folded = sql`immutable_unaccent(lower(p.name))`;
     const strict = await wordsSuffice(
       db,
-      sql`FROM people p WHERE p.merged_into_id IS NULL AND p.search_vector @@ ${tsQuery(terms)}`,
+      sql`FROM people p WHERE p.merged_into_id IS NULL AND ${inScope(scope)}
+            AND p.search_vector @@ ${tsQuery(terms)}`,
     );
     const result = await db.execute<PersonRowView>(sql`
       WITH hits AS (
@@ -147,7 +285,7 @@ export const searchRepository = {
           + ts_rank(p.search_vector, ${tsQuery(terms)}) * 2
           + similarity(${folded}, ${terms.needle}) * 2 AS score
         FROM people p
-        WHERE p.merged_into_id IS NULL
+        WHERE p.merged_into_id IS NULL AND ${inScope(scope)}
           AND ${matching(strict, sql`p.search_vector`, folded, terms)}
         ORDER BY score DESC, p.name, p.id
         LIMIT ${window.limit + 1} OFFSET ${window.offset}

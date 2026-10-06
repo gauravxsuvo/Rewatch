@@ -4,6 +4,7 @@ import type { DbExecutor } from '../../db/client';
 import { ProviderHttpClient, type FetchRecord } from './http';
 import { AniListProvider } from './providers/anilist';
 import { FixtureProvider } from './providers/fixture';
+import { createItunesEnricher } from './providers/itunes';
 import { MusicBrainzProvider } from './providers/musicbrainz';
 import { TmdbProvider } from './providers/tmdb';
 import { catalogImportRepository } from './repository';
@@ -70,6 +71,21 @@ export function createProviderRegistry(config: CatalogConfig, db: DbExecutor): P
               burst: 1,
               record,
             }),
+            // Lyrics marking and store ids come from the music store's public search (about
+            // 20 asks a minute are allowed; an album takes two). Off with CATALOG_MUSIC_ENRICH=false.
+            config.musicEnrichment === false
+              ? undefined
+              : createItunesEnricher(
+                  new ProviderHttpClient({
+                    provider: 'itunes',
+                    baseUrl: 'https://itunes.apple.com',
+                    ratePerSecond: 0.3,
+                    burst: 2,
+                    timeoutMs: 8_000,
+                    retries: 1,
+                    record,
+                  }),
+                ),
           ),
         );
         break;

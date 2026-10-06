@@ -1,6 +1,7 @@
 import {
   CATALOG_PROVIDERS,
   CATALOG_REQUEST_STATUSES,
+  CONTENT_RATINGS,
   CREDIT_ROLES,
   GENRE_TYPES,
   IMPORTABLE_KINDS,
@@ -8,6 +9,7 @@ import {
   MEDIA_STATUSES,
   PERSON_KINDS,
   RELATION_TYPES,
+  type ContentRating,
   type CreditRole,
   type GenreType,
   type MediaKind,
@@ -118,6 +120,10 @@ export const media = pgTable(
     childCount: integer().notNull().default(0),
     searchVector: tsvector().notNull().generatedAlwaysAs(titleVector('title', 'original_title')),
     isAdult: boolean().notNull().default(false),
+    /** The age certification (film or television scale), when the provider gave one. */
+    contentRating: text().$type<ContentRating>(),
+    /** Lyrics of an album or track: true explicit, false known clean, NULL not known (or not music). */
+    explicit: boolean(),
     /** Duplicate found after the fact: readers follow this redirect. */
     mergedIntoId: uuid().references((): AnyPgColumn => media.id, { onDelete: 'set null' }),
     metadataRefreshedAt: timestamptz(),
@@ -140,6 +146,16 @@ export const media = pgTable(
       )
       .where(sql`${t.parentId} IS NULL AND ${t.mergedIntoId} IS NULL`),
     index('media_search_vector_idx').using('gin', t.searchVector),
+    // The language, age and lyrics filters of browsing and searching (partial: most rows have no rating).
+    index('media_language_idx')
+      .on(t.originalLanguage, t.kind)
+      .where(sql`${t.parentId} IS NULL AND ${t.originalLanguage} IS NOT NULL`),
+    index('media_content_rating_idx')
+      .on(t.contentRating, t.kind)
+      .where(sql`${t.contentRating} IS NOT NULL`),
+    index('media_explicit_idx')
+      .on(t.explicit, t.kind)
+      .where(sql`${t.explicit} IS NOT NULL`),
     // A film found again by its title with the case, accents and punctuation set aside (the importer's match).
     index('media_film_title_key_idx')
       .on(sql`regexp_replace(lower(immutable_unaccent(${t.title})), '[^a-z0-9]+', '', 'g')`)
@@ -172,6 +188,7 @@ export const media = pgTable(
     check('media_runtime_check', sql`${t.runtimeMinutes} > 0 AND ${t.durationMs} > 0`),
     check('media_status_check', oneOf(t.status, MEDIA_STATUSES)),
     check('media_language_check', sql`${t.originalLanguage} ~ '^[a-z]{2,3}$'`),
+    check('media_content_rating_check', oneOf(t.contentRating, CONTENT_RATINGS)),
     check('media_attributes_check', sql`jsonb_typeof(${t.attributes}) = 'object'`),
     check('media_merged_into_check', sql`${t.mergedIntoId} <> ${t.id}`),
   ],
@@ -336,6 +353,30 @@ export const externalIds = pgTable(
     check('external_ids_arc_check', sql`num_nonnulls(${t.mediaId}, ${t.personId}) = 1`),
     check('external_ids_namespace_check', sql`${t.namespace} ~ '^[a-z0-9]+(:[a-z0-9-]+)?$'`),
     check('external_ids_external_id_check', sql`char_length(${t.externalId}) BETWEEN 1 AND 200`),
+  ],
+);
+
+/**
+ * Where a work can be watched or listened to, as its source last said (ADR-082). A cache, not
+ * catalog data: it goes stale in a day or two, is fetched when a page asks for it, and is never
+ * edited by hand. One row per work; `payload` is the source's answer in our own shape.
+ */
+export const mediaAvailability = pgTable(
+  'media_availability',
+  {
+    mediaId: uuid()
+      .primaryKey()
+      .references(() => media.id, { onDelete: 'cascade' }),
+    /** Which source answered: `tmdb` (streaming, rent, buy), `anilist` (streaming links), `music` (the music services). */
+    source: text().notNull(),
+    payload: jsonb().notNull(),
+    fetchedAt: timestamptz().notNull().defaultNow(),
+    /** After this the next page asks the source again (a failed ask is cached for a few minutes only). */
+    expiresAt: timestamptz().notNull(),
+  },
+  (t) => [
+    index('media_availability_expires_idx').on(t.expiresAt),
+    check('media_availability_source_check', oneOf(t.source, ['tmdb', 'anilist', 'music'])),
   ],
 );
 

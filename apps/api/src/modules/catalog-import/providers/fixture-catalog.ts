@@ -1,4 +1,4 @@
-import type { CreditRole, ImportableKind, RelationType } from '@rewatch/contracts';
+import type { ContentRating, CreditRole, ImportableKind, RelationType } from '@rewatch/contracts';
 import type { ExternalRef, NormalizedCredit, NormalizedMedia, NormalizedPerson } from '../types';
 
 /**
@@ -339,7 +339,7 @@ const numbered = (count: number) => Array.from({ length: count }, (_, i) => `Epi
 
 // ── Catalog ──────────────────────────────────────────────────────────────────
 
-export const FIXTURE_CATALOG: NormalizedMedia[] = [
+const WORKS: NormalizedMedia[] = [
   film({
     key: 'interstellar',
     title: 'Interstellar',
@@ -922,3 +922,56 @@ export const FIXTURE_CATALOG: NormalizedMedia[] = [
     ],
   }),
 ];
+
+// ── Facts the filters need ───────────────────────────────────────────────────
+
+/** Age certifications (film and television scales), as the real releases carry them. */
+const RATINGS: Record<string, ContentRating> = {
+  interstellar: 'PG-13',
+  arrival: 'PG-13',
+  'blade-runner-2049': 'R',
+  dune: 'PG-13',
+  'dune-part-two': 'PG-13',
+  'spirited-away': 'PG',
+  'princess-mononoke': 'PG-13',
+  'your-name': 'PG',
+  parasite: 'R',
+  'in-the-mood-for-love': 'PG',
+  moonlight: 'R',
+  'lost-in-translation': 'R',
+  severance: 'TV-MA',
+  fleabag: 'TV-MA',
+  'cowboy-bebop': 'TV-14',
+};
+
+/** Albums: the language they are sung in (none for instrumentals) and whether the lyrics are marked explicit. */
+const ALBUM_FACTS: Record<string, { language: string | null; explicit: boolean }> = {
+  'ok-computer': { language: 'en', explicit: false },
+  'in-rainbows': { language: 'en', explicit: false },
+  blonde: { language: 'en', explicit: true },
+  'to-pimp-a-butterfly': { language: 'en', explicit: true },
+  'interstellar-soundtrack': { language: null, explicit: false },
+  'cowboy-bebop-soundtrack': { language: null, explicit: false },
+};
+
+function withFacts(work: NormalizedMedia): NormalizedMedia {
+  const key = work.externalIds[0]!.id;
+  if (work.kind === 'film' || work.kind === 'series') {
+    return RATINGS[key] ? { ...work, contentRating: RATINGS[key] } : work;
+  }
+  const facts = work.kind === 'album' ? ALBUM_FACTS[key] : undefined;
+  if (!facts) return work;
+  return {
+    ...work,
+    originalLanguage: facts.language,
+    explicit: facts.explicit,
+    // On an explicit album most songs are marked: the first and every third one is clean.
+    children: work.children.map((track, index) => ({
+      ...track,
+      originalLanguage: facts.language,
+      explicit: facts.explicit && index % 3 !== 0,
+    })),
+  };
+}
+
+export const FIXTURE_CATALOG: NormalizedMedia[] = WORKS.map(withFacts);

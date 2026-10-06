@@ -58,6 +58,8 @@ function mediaValues(item: NormalizedMedia): MediaWrite {
     posterUrl: item.posterUrl,
     backdropUrl: item.backdropUrl,
     isAdult: item.isAdult,
+    contentRating: item.contentRating,
+    explicit: item.explicit,
   });
 }
 

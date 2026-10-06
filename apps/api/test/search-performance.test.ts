@@ -12,13 +12,14 @@ import { sqlFor } from './support/client';
 
 /**
  * Search and Explore must cost what a page costs, not what the catalog holds: with
- * 60 000 works, 25 000 members, 8 000 lists and 30 000 reviews, every read is served
+ * 60 000 works, 20 000 people, 25 000 members, 8 000 lists and 30 000 reviews, every read is served
  * by its index (full text, trigrams, scores) and finishes in milliseconds.
  */
 const ctx = useTestApp();
 const sql = sqlFor(ctx);
 
 const WORKS = 60_000;
+const PEOPLE = 20_000;
 const USERS = 25_000;
 const LISTS = 8_000;
 const REVIEWS = 30_000;
@@ -89,7 +90,12 @@ type Plan = { 'Execution Time': number; Plan: PlanNode };
 /** Runs a repository read under EXPLAIN ANALYZE (the last statement it issues) and returns the plan. */
 async function explain(
   run: (db: DbExecutor) => Promise<unknown>,
-  options: { avoidScans?: boolean; wordsSuffice?: boolean } = {},
+  options: {
+    avoidScans?: boolean;
+    wordsSuffice?: boolean;
+    /** What the credited-works lookup of a works search answers (it is not the statement being measured). */
+    credited?: Array<{ media_id: string; weight: number }>;
+  } = {},
 ): Promise<Plan> {
   let plan: Plan | undefined;
   // `avoidScans` stands in for a table too big for a sequential scan to win: the planner of a
@@ -103,7 +109,8 @@ async function explain(
         const { sql: text, params } = dialect.sqlToQuery(query);
         const result = await client.query(`EXPLAIN (ANALYZE, FORMAT JSON) ${text}`, params);
         plan = result.rows[0]['QUERY PLAN'][0];
-        // The probe of the two-step match reads a count: say whether words alone suffice.
+        // The lookup of credited works answers rows; the probe of the two-step match a count.
+        if (text.includes('WITH who AS')) return { rows: options.credited ?? [], rowCount: 0 };
         return { rows: [{ n: options.wordsSuffice ? 1000 : 0 }], rowCount: 0 };
       },
     } as unknown as DbExecutor;
@@ -142,6 +149,46 @@ beforeAll(async () => {
      JOIN w a ON a.n = 1 + (g * 7) % $3::int
      JOIN w b ON b.n = 1 + (g * 13) % $3::int`,
     [tag, WORKS, wordCount],
+  );
+  // People, and who is credited on what: every album has an artist, every tenth film an actor,
+  // and each album one track credited to the same artist (songs are searched by their artists too).
+  await sql(
+    `INSERT INTO people (kind, name, slug)
+     SELECT 'person', initcap(a.word) || ' ' || initcap(b.word) || ' ' || g, 'pp' || g
+     FROM generate_series(1, $1::int) g
+     JOIN w a ON a.n = 1 + (g * 5) % $2::int
+     JOIN w b ON b.n = 1 + (g * 17) % $2::int`,
+    [PEOPLE, wordCount],
+  );
+  await sql(
+    `INSERT INTO media (kind, slug, parent_id, position, title, release_year)
+     SELECT 'track', m.slug || '-t', m.id, 1, initcap(a.word) || ' ' || initcap(b.word) || ' ' || m.rn, m.release_year
+     FROM (SELECT id, slug, release_year, row_number() OVER (ORDER BY id) AS rn
+           FROM media WHERE slug LIKE $1 || '%' AND kind = 'album') m
+     JOIN w a ON a.n = 1 + (m.rn * 11) % $2::int
+     JOIN w b ON b.n = 1 + (m.rn * 19) % $2::int`,
+    [tag, wordCount],
+  );
+  await sql(
+    `INSERT INTO media_credits (media_id, person_id, role, position, source)
+     SELECT w.id, p.id, CASE WHEN w.kind = 'film' THEN 'cast' ELSE 'artist' END, 0, 'perf'
+     FROM (SELECT id, kind, row_number() OVER (ORDER BY id) AS rn FROM media
+           WHERE (slug LIKE $1 || '%' AND kind IN ('album', 'film')) OR (kind = 'track' AND slug LIKE $1 || '%')) w
+     JOIN (SELECT id, row_number() OVER (ORDER BY id) AS rn FROM people WHERE slug LIKE 'pp%') p
+       ON p.rn = 1 + w.rn % $2::int
+     WHERE w.kind <> 'film' OR w.rn % 10 = 0`,
+    [tag, PEOPLE],
+  );
+  // What the filters read: a spread of languages (English most), age ratings (some works have none)
+  // and lyrics markings, fixed per row so every run means the same.
+  await sql(
+    `UPDATE media SET
+       original_language = (ARRAY['en','en','en','en','ja','ko','fr','es','hi','de'])[1 + abs(hashtext(id::text)) % 10],
+       content_rating = CASE WHEN kind IN ('film', 'series')
+         THEN (ARRAY['G','PG','PG-13','R','R','TV-MA','TV-14',NULL,NULL,NULL])[1 + abs(hashtext(id::text)) % 10] END,
+       explicit = CASE WHEN kind IN ('album', 'track') THEN abs(hashtext(id::text)) % 3 = 0 END
+     WHERE slug LIKE $1 || '%'`,
+    [tag],
   );
   // Engagement for a fifth of them, drawn per row.
   await sql(
@@ -222,6 +269,8 @@ beforeAll(async () => {
   for (const table of [
     'media',
     'media_stats',
+    'people',
+    'media_credits',
     'users',
     'user_profiles',
     'user_stats',
@@ -250,6 +299,8 @@ describe('search at volume', () => {
   });
 
   for (const q of [
+    's',
+    '1',
     'the',
     'th',
     'dark kni',
@@ -276,6 +327,100 @@ describe('search at volume', () => {
     });
   }
 
+  // Artists and cast and crew are one people table read two ways: by the music a person is
+  // credited on, or by everything else. The credit probe must be an index probe per candidate.
+  for (const q of ['s', 'the', 'th', 'dark kni', 'darkk nigth', 'silent moon 12']) {
+    for (const scope of ['artists', 'crew'] as const) {
+      it(`finds ${scope} for “${q}” from the indexes, by words alone or with typos`, async () => {
+        const terms = parseSearch(q)!;
+        for (const wordsSuffice of [true, false]) {
+          const plan = await explain(
+            (db) => searchRepository.people(db, terms, scope, { limit: 5, offset: 0 }),
+            { wordsSuffice },
+          );
+          show(`${scope} “${q}” ${wordsSuffice ? 'words' : 'typos'}`, plan);
+          expect(plan['Execution Time'], q).toBeLessThan(BUDGET_MS);
+        }
+        const forced = await explain(
+          (db) => searchRepository.people(db, terms, scope, { limit: 5, offset: 0 }),
+          { avoidScans: true, wordsSuffice: true },
+        );
+        if (q.length > 3) expect(usesIndex(forced, /people_search_vector_idx/), q).toBe(true);
+      });
+    }
+  }
+
+  // Songs are tracks, found by title and by the name of the artist credited on them.
+  for (const q of ['s', 'the', 'dark kni', 'darkk nigth', 'silent moon 12']) {
+    it(`finds songs for “${q}”: the credited works, then the titles`, async () => {
+      const terms = parseSearch(q)!;
+      const credit = await explain((db) => searchRepository.creditedWorks(db, terms, ['track']));
+      show(`credited songs “${q}”`, credit);
+      expect(credit['Execution Time'], q).toBeLessThan(BUDGET_MS);
+      // The titles, with a full set of credited ids joined in (the busiest an artist search gets).
+      const some = await sql<{ id: string }>(
+        `SELECT id FROM media WHERE kind = 'track' ORDER BY id LIMIT 1000`,
+      );
+      const credited = some.map((row) => ({ media_id: row.id, weight: 1.2 }));
+      for (const wordsSuffice of [true, false]) {
+        const plan = await explain(
+          (db) => searchRepository.works(db, terms, { kind: 'track' }, { limit: 5, offset: 0 }),
+          { wordsSuffice, credited },
+        );
+        show(`songs “${q}” ${wordsSuffice ? 'words' : 'typos'}`, plan);
+        expect(plan['Execution Time'], q).toBeLessThan(BUDGET_MS);
+      }
+    });
+  }
+
+  it('finds the songs of an artist by the name, end to end', async () => {
+    const [sample] = await sql<{ name: string }>(
+      `SELECT p.name FROM people p JOIN media_credits c ON c.person_id = p.id
+       JOIN media m ON m.id = c.media_id AND m.kind = 'track'
+       WHERE c.role = 'artist' ORDER BY p.id OFFSET 777 LIMIT 1`,
+    );
+    const started = Date.now();
+    const page = await ctx().app.services.search.songs(null, sample!.name, { limit: 10 });
+    const elapsed = Date.now() - started;
+    if (process.env.SHOW_PLANS) console.log(`songs of “${sample!.name}”: ${elapsed} ms`);
+    expect(page.items.length).toBeGreaterThan(0);
+    expect(elapsed).toBeLessThan(BUDGET_MS * 2);
+  });
+
+  it('narrowed by language, age rating or lyrics it is as fast', async () => {
+    for (const [name, filter] of [
+      ['language', { language: 'ja' }],
+      ['rating', { rated: ['r'] as const }],
+      ['family', { rated: ['g', 'pg', 'pg13'] as const }],
+      ['language and rating', { language: 'ko', rated: ['pg13'] as const }],
+    ] as const) {
+      for (const q of ['the', 'dark kni']) {
+        const terms = parseSearch(q)!;
+        for (const wordsSuffice of [true, false]) {
+          const plan = await explain(
+            (db) => searchRepository.works(db, terms, filter, { limit: 5, offset: 0 }),
+            { wordsSuffice },
+          );
+          show(`works “${q}” by ${name} ${wordsSuffice ? 'words' : 'typos'}`, plan);
+          expect(plan['Execution Time'], `${q} ${name}`).toBeLessThan(BUDGET_MS);
+        }
+      }
+    }
+    const terms = parseSearch('the')!;
+    const songs = await explain(
+      (db) =>
+        searchRepository.works(
+          db,
+          terms,
+          { kind: 'track', explicit: 'yes' },
+          { limit: 5, offset: 0 },
+        ),
+      { wordsSuffice: true },
+    );
+    show('songs “the” explicit', songs);
+    expect(songs['Execution Time']).toBeLessThan(BUDGET_MS);
+  });
+
   it('narrowed to one kind or genre it is as fast', async () => {
     const terms = parseSearch('the dark')!;
     const plan = await explain((db) =>
@@ -285,13 +430,23 @@ describe('search at volume', () => {
     expect(plan['Execution Time']).toBeLessThan(BUDGET_MS);
   });
 
-  for (const label of ['short', 'prefix', 'whole', 'typo', 'display name', 'nobody']) {
+  for (const label of [
+    'one letter',
+    'short',
+    'prefix',
+    'whole',
+    'typo',
+    'display name',
+    'nobody',
+  ]) {
     it(`finds members by a ${label} query from the indexes`, async () => {
       const [sample] = await sql<{ username: string }>(
         `SELECT username FROM users WHERE username LIKE 'p%' ORDER BY username OFFSET 1234 LIMIT 1`,
       );
       const name = sample!.username;
       const q = {
+        // Every seeded username starts with 'p': the widest candidate set a prefix can name.
+        'one letter': name.slice(0, 1),
         short: name.slice(0, 3),
         prefix: name.slice(0, 6),
         whole: name,
@@ -311,15 +466,18 @@ describe('search at volume', () => {
         { avoidScans: true },
       );
       show(`members ${label} with scans avoided`, forced);
-      if (label !== 'display name' && label !== 'nobody') {
-        expect(usesIndex(forced, /users_username_(prefix|trgm)_idx/), q).toBe(true);
+      // A single letter that starts every name rightly reads them all: the question there is time.
+      if (label !== 'one letter') {
+        if (label !== 'display name' && label !== 'nobody') {
+          expect(usesIndex(forced, /users_username_(prefix|trgm)_idx/), q).toBe(true);
+        }
+        expect(usesIndex(forced, /user_profiles_display_name_(prefix|trgm)_idx/), q).toBe(true);
       }
-      expect(usesIndex(forced, /user_profiles_display_name_(prefix|trgm)_idx/), q).toBe(true);
       expect(forced['Execution Time'], q).toBeLessThan(BUDGET_MS);
     });
   }
 
-  for (const q of ['golden', 'dark collection', 'fims about']) {
+  for (const q of ['g', 'golden', 'dark collection', 'fims about']) {
     it(`finds lists for “${q}” from the partial indexes`, async () => {
       const terms = parseSearch(q)!;
       for (const wordsSuffice of [true, false]) {
@@ -397,6 +555,16 @@ describe('explore and browse at volume', () => {
     ['popular', { sort: 'popular' }],
     ['popular films of a decade', { sort: 'popular', kind: 'film', decade: 1980 }],
     ['top rated', { sort: 'rating' }],
+    ['newest in one language', { sort: 'newest', language: 'ja' }],
+    ['newest rated R', { sort: 'newest', rated: ['r'] }],
+    ['popular for the family', { sort: 'popular', rated: ['g', 'pg', 'pg13'] }],
+    ['newest explicit albums', { sort: 'newest', kind: 'album', explicit: 'yes' }],
+    ['popular clean albums', { sort: 'popular', kind: 'album', explicit: 'no' }],
+    [
+      'popular films of one language and rating',
+      { sort: 'popular', kind: 'film', language: 'ko', rated: ['pg13'] },
+    ],
+    ['top rated in one language', { sort: 'rating', language: 'fr' }],
   ];
   for (const [name, filter] of browses) {
     it(`browses ${name} a page at a time from the indexes`, async () => {
@@ -405,6 +573,14 @@ describe('explore and browse at volume', () => {
       expect(plan['Execution Time'], name).toBeLessThan(BUDGET_MS);
     });
   }
+
+  it('lists the languages of the catalog quickly', async () => {
+    const plan = await explain((db) => mediaRepository.languageList(db, undefined));
+    show('languages', plan);
+    expect(plan['Execution Time']).toBeLessThan(BUDGET_MS);
+    const films = await explain((db) => mediaRepository.languageList(db, 'film'));
+    expect(films['Execution Time']).toBeLessThan(BUDGET_MS);
+  });
 
   it('recomputes every score for the whole catalog in a few seconds', async () => {
     const started = Date.now();
