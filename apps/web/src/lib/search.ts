@@ -127,7 +127,7 @@ export function candidateGroup(candidate: Pick<ProviderCandidate, 'kind' | 'matc
 /** What the panel says about adding, where a song or an artist's record is not what it seems. */
 export function lookupHint(scope: LookupChoice): string {
   if (scope === 'song') {
-    return 'A song comes with its album, which opens once it is added. Put the artist in your search to find the right one.';
+    return 'A song comes with the album or single it is on, which opens once it is added. Put the artist in your search to find the right one.';
   }
   if (scope === 'artist')
     return 'The albums of artists with this name. Add one and it opens as soon as it is ready.';

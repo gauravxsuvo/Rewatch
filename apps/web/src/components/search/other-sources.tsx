@@ -35,7 +35,7 @@ const POLL_EVERY_MS = 1500;
 const now = () => Date.now();
 const GIVE_UP_AFTER_MS = 90_000;
 
-// A song is added with its album, so several songs can share one id: the title tells them apart.
+// A song is added with its album or single, so several songs can share one id: the title tells them apart.
 const keyOf = (candidate: ProviderCandidate) =>
   `${candidate.provider}:${candidate.kind}:${candidate.externalId}:${candidate.match}:${candidate.match === 'song' ? candidate.title : ''}`;
 
@@ -241,7 +241,7 @@ export function OtherSources({
               onClick={() => void add(candidate)}
               aria-label={
                 isSong
-                  ? `Add ${candidate.title} to Rewatch with its album and open it`
+                  ? `Add ${candidate.title} to Rewatch with its album or single and open it`
                   : `Add ${candidate.title} to Rewatch and open it`
               }
             >

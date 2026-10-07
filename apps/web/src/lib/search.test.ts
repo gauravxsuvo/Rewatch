@@ -60,7 +60,7 @@ describe('the wider catalog', () => {
   });
 
   it('says what adding a song or an artist’s record does, in short plain sentences', () => {
-    expect(lookupHint('song')).toMatch(/comes with its album/);
+    expect(lookupHint('song')).toMatch(/comes with the album or single it is on/);
     expect(lookupHint('song')).toMatch(/artist/);
     expect(lookupHint('artist')).toMatch(/albums of artists/);
     expect(lookupHint('film')).toBe(lookupHint('all'));
