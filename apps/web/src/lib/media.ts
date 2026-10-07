@@ -76,6 +76,28 @@ export function artworkShape(kind: MediaKind): 'poster' | 'square' | 'still' {
   return 'poster';
 }
 
+/** How long to wait before a failed cover is asked for again (and again, a little longer). */
+export const ARTWORK_RETRY_MS = 2500;
+
+/**
+ * How many more times a cover that failed to load is worth asking for. Album covers come from a
+ * source that hands each picture over through two redirects to a storage server, which takes
+ * three to eight seconds the first time, and the image proxy gives up on a fetch after seven. The
+ * first look at an album can fail while a second one succeeds, so those are asked again before the
+ * lettered placeholder takes over. A fast source that missed has nothing more to give.
+ */
+export function artworkRetries(src: string): number {
+  let host: string;
+  try {
+    host = new URL(src).hostname;
+  } catch {
+    return 0;
+  }
+  return host === 'coverartarchive.org' || host === 'archive.org' || host.endsWith('.archive.org')
+    ? 2
+    : 0;
+}
+
 /** "2h 49m", "45m". */
 export function formatRuntime(minutes: number | null): string | null {
   if (!minutes || minutes <= 0) return null;

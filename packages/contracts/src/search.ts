@@ -155,15 +155,30 @@ export const reviewSearchPageSchema = pageSchema(reviewHitSchema);
 
 // ── Other sources (import on miss, ADR-045) ──────────────────────────────────
 
+/**
+ * What a lookup in the other sources can ask for: a kind of work, or songs, or artists. A song and
+ * an artist are not added by themselves: Rewatch holds a song with its album, and an artist is the
+ * credit on albums, so both are found as the album that gets added (ADR-083).
+ */
+export const LOOKUP_SCOPES = [...IMPORTABLE_KINDS, 'song', 'artist'] as const;
+export type LookupScope = (typeof LOOKUP_SCOPES)[number];
+
+/** What a candidate was found by: the title of a work, the title of a song, or an artist's name. */
+export const CANDIDATE_MATCHES = ['title', 'song', 'artist'] as const;
+export type CandidateMatch = (typeof CANDIDATE_MATCHES)[number];
+
 export const catalogLookupQuerySchema = z.object({
   q: lookupTextSchema,
-  /** `all` asks for films, series and albums at once, in one request. */
-  kind: z.enum([...IMPORTABLE_KINDS, 'all']),
+  /** `all` asks for every scope at once, in one request. */
+  kind: z.enum([...LOOKUP_SCOPES, 'all']),
 });
 
 export const providerCandidateSchema = z.object({
   provider: z.enum(CATALOG_PROVIDERS),
+  /** What adding it brings in: a song comes as its album, and so does an artist's record. */
   kind: z.enum(IMPORTABLE_KINDS),
+  /** How it was found. For a `song` the title is the song's, for an `artist` the byline is theirs. */
+  match: z.enum(CANDIDATE_MATCHES),
   /** The provider's own id; send it back to add the work. */
   externalId: z.string(),
   title: z.string(),

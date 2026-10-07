@@ -1,20 +1,72 @@
 import { describe, expect, it } from 'vitest';
 import {
   artistLabel,
+  CANDIDATE_GROUP_LABEL,
+  CANDIDATE_GROUPS,
+  candidateGroup,
   canLookUp,
   cleanQuery,
   friendsLine,
   fold,
   highlight,
   isSearchable,
+  LOOKUP_CHIPS,
+  lookupHint,
   matchUnlistedPages,
   parseTab,
   requestMessage,
   SEARCH_TAB_LABEL,
   SEARCH_TABS,
   searchHref,
+  startingScope,
   WORK_KIND_CHIPS,
 } from './search';
+
+describe('the wider catalog', () => {
+  it('can be asked for songs and artists as well as films, series and albums', () => {
+    expect(LOOKUP_CHIPS.map((chip) => chip.scope)).toEqual([
+      'all',
+      'film',
+      'series',
+      'album',
+      'song',
+      'artist',
+    ]);
+    expect(LOOKUP_CHIPS.find((chip) => chip.scope === 'song')?.label).toBe('Songs');
+    expect(LOOKUP_CHIPS.find((chip) => chip.scope === 'artist')?.label).toBe('Artists');
+  });
+
+  it('lists a song and an artist’s record apart from an album found by its title', () => {
+    expect(candidateGroup({ kind: 'album', match: 'title' })).toBe('album');
+    expect(candidateGroup({ kind: 'album', match: 'song' })).toBe('song');
+    expect(candidateGroup({ kind: 'album', match: 'artist' })).toBe('artist');
+    expect(candidateGroup({ kind: 'film', match: 'title' })).toBe('film');
+    expect(candidateGroup({ kind: 'series', match: 'title' })).toBe('series');
+    // Every group has a name, and a chip goes with every group but "everything".
+    for (const group of CANDIDATE_GROUPS) {
+      expect(CANDIDATE_GROUP_LABEL[group]).toBeTruthy();
+      expect(LOOKUP_CHIPS.some((chip) => chip.scope === group)).toBe(true);
+    }
+  });
+
+  it('starts on the scope that fits the tab and kind the person was looking at', () => {
+    expect(startingScope('songs', undefined)).toBe('song');
+    expect(startingScope('artists', undefined)).toBe('artist');
+    expect(startingScope('works', 'album')).toBe('album');
+    expect(startingScope('works', 'film')).toBe('film');
+    expect(startingScope('works', 'series')).toBe('series');
+    expect(startingScope('works', undefined)).toBeUndefined();
+    expect(startingScope('all', undefined)).toBeUndefined();
+  });
+
+  it('says what adding a song or an artist’s record does, in short plain sentences', () => {
+    expect(lookupHint('song')).toMatch(/comes with its album/);
+    expect(lookupHint('song')).toMatch(/artist/);
+    expect(lookupHint('artist')).toMatch(/albums of artists/);
+    expect(lookupHint('film')).toBe(lookupHint('all'));
+    for (const chip of LOOKUP_CHIPS) expect(lookupHint(chip.scope)).not.toMatch(/—|–/);
+  });
+});
 
 describe('the search box', () => {
   it('tidies and cuts the text', () => {

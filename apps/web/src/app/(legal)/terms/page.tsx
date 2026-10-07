@@ -128,6 +128,26 @@ export default function TermsPage() {
           right but cannot promise it is complete or correct. Spoiler protection is best-effort: it
           depends on what people mark and what you have told us you have seen.
         </p>
+        <p>Where it comes from:</p>
+        <List>
+          <li>
+            <strong className="text-fg">Films and series.</strong> The Movie Database (TMDB):
+            titles, posters, age ratings and cast. This product uses the TMDB API but is not
+            endorsed or certified by TMDB.
+          </li>
+          <li>
+            <strong className="text-fg">Anime.</strong> AniList, including where an anime streams.
+          </li>
+          <li>
+            <strong className="text-fg">Music.</strong> MusicBrainz for albums, songs and artists,
+            the Cover Art Archive (a project of the Internet Archive) for album covers, and the
+            public search of Apple Music and Deezer for lyrics marking and links to listen.
+          </li>
+          <li>
+            <strong className="text-fg">Where to watch.</strong> Streaming data from JustWatch,
+            through TMDB. The links lead to the services themselves, which have their own terms.
+          </li>
+        </List>
       </Clause>
 
       <Clause title="8. The service as it is">

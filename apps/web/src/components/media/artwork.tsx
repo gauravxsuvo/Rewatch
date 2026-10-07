@@ -2,10 +2,10 @@
 
 import type { MediaKind } from '@rewatch/contracts';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MusicIcon } from '@/components/ui/icons';
 import { cn } from '@/lib/cn';
-import { artworkShape, hashIndex, KIND_LABEL } from '@/lib/media';
+import { ARTWORK_RETRY_MS, artworkRetries, artworkShape, hashIndex, KIND_LABEL } from '@/lib/media';
 import { isTrustedArtwork } from '@/lib/share';
 
 const TONES = [
@@ -45,7 +45,9 @@ interface ArtworkProps {
 /**
  * Cover art for any media item. Works without images (or whose image fails to
  * load) get a typographic cover in a stable tone, so grids never show broken
- * images or grey boxes.
+ * images or grey boxes. A cover from a slow source is asked for again a couple of times first
+ * (`artworkRetries`): the lettered cover shows while it waits and the picture fades in over it
+ * if it arrives, so an album that has no cover never shows a broken image.
  */
 export function Artwork({
   seed,
@@ -59,15 +61,42 @@ export function Artwork({
   priority,
   className,
 }: ArtworkProps) {
+  // Gave up for good: the lettered cover stays.
   const [failed, setFailed] = useState(false);
+  // The look at the picture: the first is 0, each retry adds one.
+  const [attempt, setAttempt] = useState(0);
+  // The last look failed and the next one is not yet due.
+  const [waiting, setWaiting] = useState(false);
+  // A retried picture has arrived, so it is shown over the lettered cover.
+  const [arrived, setArrived] = useState(false);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(retryTimer.current), []);
+  const retries = src ? artworkRetries(src) : 0;
+
+  function missed() {
+    if (attempt >= retries) {
+      setFailed(true);
+      return;
+    }
+    setWaiting(true);
+    retryTimer.current = setTimeout(
+      () => {
+        setAttempt(attempt + 1);
+        setWaiting(false);
+      },
+      ARTWORK_RETRY_MS * (attempt + 1),
+    );
+  }
+
   const shape = SHAPES[artworkShape(kind)];
   const frame = cn(
     'relative overflow-hidden rounded-lg ring-1 ring-inset ring-black/10 dark:ring-white/10',
     shape,
     className,
   );
+  const wanted = !!src && !failed;
 
-  if (src && !failed) {
+  if (wanted && attempt === 0 && !waiting) {
     return (
       <div className={cn(frame, 'bg-surface-2')}>
         <Image
@@ -77,11 +106,30 @@ export function Artwork({
           sizes={sizes}
           priority={priority}
           className="object-cover"
-          onError={() => setFailed(true)}
+          onError={missed}
         />
       </div>
     );
   }
+
+  // A retry of the picture, invisible until it has loaded. A new key is a new request: the
+  // browser does not keep a failed answer.
+  const retry =
+    wanted && !waiting ? (
+      <Image
+        key={attempt}
+        src={src}
+        alt=""
+        fill
+        sizes={sizes}
+        className={cn(
+          'object-cover transition-opacity duration-300',
+          arrived ? 'opacity-100' : 'opacity-0',
+        )}
+        onLoad={() => setArrived(true)}
+        onError={missed}
+      />
+    ) : null;
 
   if (size === 'thumb') {
     // Too small for lettering: just the tone and a note.
@@ -95,6 +143,7 @@ export function Artwork({
         )}
       >
         <MusicIcon className="size-1/2 opacity-70" />
+        {retry}
       </div>
     );
   }
@@ -137,6 +186,7 @@ export function Artwork({
           </p>
         ) : null}
       </div>
+      {retry}
     </div>
   );
 }

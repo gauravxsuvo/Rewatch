@@ -41,6 +41,7 @@ import {
   SEARCH_TAB_LABEL,
   SEARCH_TABS,
   searchHref,
+  startingScope,
   WORK_KIND_CHIPS,
   type SearchTab,
 } from '@/lib/search';
@@ -282,11 +283,11 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
     ? SEARCH_TYPES.every((group) => all[group].length === 0)
     : one?.items.length === 0;
   // When the catalog has few works for this search (it only holds what people have added so
-  // far), the other sources open by themselves instead of waiting to be asked. Songs count: the
-  // sources offer a song as its album.
+  // far), the other sources open by themselves instead of waiting to be asked. Songs and artists
+  // count: the other sources are asked about them too.
   const worksShown = all
-    ? all.works.length + all.songs.length
-    : (tab === 'works' || tab === 'songs') && one && !one.nextCursor && !cursor
+    ? all.works.length + all.songs.length + all.artists.length
+    : (tab === 'works' || tab === 'songs' || tab === 'artists') && one && !one.nextCursor && !cursor
       ? one.items.length
       : null;
   // A single letter searches Rewatch, but the outside sources are asked about a word.
@@ -295,13 +296,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
       key={q}
       q={q}
       signedIn={viewer !== null}
-      initialKind={
-        tab === 'songs' || kind === 'album'
-          ? 'album'
-          : kind === 'film' || kind === 'series'
-            ? kind
-            : undefined
-      }
+      initialScope={startingScope(tab, kind)}
       auto={worksShown !== null && worksShown < AUTO_BELOW}
     />
   ) : null;
@@ -380,7 +375,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
                 </Link>
               </div>
             ) : null}
-            {tab === 'works' || tab === 'songs' ? sources : null}
+            {tab === 'works' || tab === 'songs' || tab === 'artists' ? sources : null}
           </>
         ) : null}
       </div>

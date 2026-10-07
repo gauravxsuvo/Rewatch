@@ -152,6 +152,16 @@ export interface MediaProvider {
     limit: number,
     options?: { year?: number },
   ): Promise<ProviderHit[]>;
+  /**
+   * Songs found by title, as the albums they are on (only the sources that know music): each hit
+   * is titled with the song, and its `externalId` is the album that adding it brings in.
+   */
+  searchSongs?(query: string, limit: number): Promise<ProviderHit[]>;
+  /**
+   * The albums of the artists a name matches (only the sources that know music): each hit is an
+   * album, with the artist in its byline.
+   */
+  searchArtists?(query: string, limit: number): Promise<ProviderHit[]>;
   /** Where a film or series can be watched, by country (only the sources that know). */
   fetchWatchProviders?(kind: ImportableKind, externalId: string): Promise<WatchProviders>;
   /** Where an anime streams (only the sources that know). */

@@ -5,6 +5,7 @@ export interface AvailabilityTarget {
   id: string;
   kind: string;
   title: string;
+  releaseYear: number | null;
   attributes: Record<string, string | number | boolean>;
   /** The film or series a season or episode belongs to, the album a song is on. */
   rootId: string | null;
@@ -25,12 +26,13 @@ export const availabilityRepository = {
       id: string;
       kind: string;
       title: string;
+      release_year: number | null;
       attributes: Record<string, string | number | boolean>;
       root_id: string | null;
       is_adult: boolean;
       merged_into_id: string | null;
     }>(sql`
-      SELECT m.id, m.kind, m.title, m.attributes, m.is_adult, m.merged_into_id,
+      SELECT m.id, m.kind, m.title, m.release_year, m.attributes, m.is_adult, m.merged_into_id,
              coalesce(p2.id, p1.id) AS root_id
       FROM media m
       LEFT JOIN media p1 ON p1.id = m.parent_id
@@ -43,6 +45,7 @@ export const availabilityRepository = {
           id: row.id,
           kind: row.kind,
           title: row.title,
+          releaseYear: row.release_year,
           attributes: row.attributes,
           rootId: row.root_id,
           isAdult: row.is_adult,

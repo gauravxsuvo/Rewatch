@@ -6,6 +6,7 @@ import { COUNTRY_COOKIE, pickCountry } from '@/lib/country';
 import { countryName } from '@/lib/media';
 import { NextArrow } from '@/components/ui/icons';
 import { CountryPicker } from './country-picker';
+import { ServiceIcon } from './service-icons';
 
 const OFFER_LABEL: Record<OfferType, { title: string; note: string }> = {
   stream: { title: 'Stream', note: 'with a subscription' },
@@ -95,11 +96,7 @@ function WhereToWatch({ data }: { data: Availability }) {
               <ul className="flex flex-wrap gap-2">
                 {group.providers.map((provider) => (
                   <li key={provider.id}>
-                    <Provider
-                      name={provider.name}
-                      logoUrl={provider.logoUrl}
-                      url={provider.url ?? data.link}
-                    />
+                    <Provider name={provider.name} logoUrl={provider.logoUrl} url={provider.url} />
                   </li>
                 ))}
               </ul>
@@ -109,8 +106,10 @@ function WhereToWatch({ data }: { data: Availability }) {
       ) : (
         <p className="mt-4 text-sm text-muted">
           Not on a streaming service, and not to rent or buy, in{' '}
-          {country ? countryName(country) : 'your country'} right now. Pick another country to see
-          where else it is.
+          {country ? countryName(country) : 'your country'} right now.
+          {data.countries.length > 0
+            ? ` It is on offer in ${data.countries.length} other ${data.countries.length === 1 ? 'country' : 'countries'}. Pick one to see where.`
+            : ''}
         </p>
       )}
 
@@ -126,18 +125,10 @@ function WhereToWatch({ data }: { data: Availability }) {
           </a>
         ) : null}
         <span>Availability changes often.</span>
-        {data.credit ? (
+        {country &&
+        data.offers.some((group) => group.providers.some((provider) => provider.url)) ? (
           <span>
-            Streaming data from{' '}
-            <a
-              href={data.credit.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline decoration-line-strong underline-offset-2 hover:text-fg"
-            >
-              {data.credit.name}
-            </a>
-            .
+            Services open on their own site, at a search for the title where they have one.
           </span>
         ) : null}
       </p>
@@ -150,7 +141,7 @@ function WhereToListen({ data }: { data: Availability }) {
   const direct = data.platforms.filter((platform) => platform.direct);
   const searched = data.platforms.filter((platform) => !platform.direct);
   const pill =
-    'inline-flex h-9 items-center rounded-full px-4 text-sm font-medium transition-colors';
+    'inline-flex h-9 items-center gap-2 rounded-full pl-2 pr-4 text-sm font-medium transition-colors';
   return (
     <section
       aria-labelledby="listen-heading"
@@ -172,6 +163,7 @@ function WhereToListen({ data }: { data: Availability }) {
                     rel="noopener noreferrer"
                     className={`${pill} bg-fg text-bg hover:opacity-85`}
                   >
+                    <ServiceIcon id={platform.id} />
                     {platform.name}
                   </a>
                 </li>
@@ -194,6 +186,7 @@ function WhereToListen({ data }: { data: Availability }) {
                     rel="noopener noreferrer"
                     className={`${pill} text-fg ring-1 ring-inset ring-line hover:ring-line-strong`}
                   >
+                    <ServiceIcon id={platform.id} />
                     {platform.name}
                   </a>
                 </li>

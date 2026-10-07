@@ -1,13 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { providerFixture } from '../../../../test/support/catalog';
+import type { ProviderHttpClient } from '../http';
 import { normalizeAniList, normalizeAniListSearch, type AniListMedia } from './anilist';
 import { FIXTURE_CATALOG } from './fixture-catalog';
 import { FixtureProvider } from './fixture';
 import {
+  artistQuery,
+  MusicBrainzProvider,
   normalizeMusicBrainz,
+  normalizeMusicBrainzArtistAlbums,
   normalizeMusicBrainzRecordings,
   normalizeMusicBrainzSearch,
   pickRelease,
+  songQuery,
   type MbRelease,
   type MbReleaseGroup,
 } from './musicbrainz';
@@ -321,17 +326,16 @@ describe('provider search results', () => {
     expect(hits[1]).toMatchObject({ year: 2001, byline: 'A & B' });
   });
 
+  const radiohead = [{ name: 'Radiohead', joinphrase: '', artist: { id: 'a', name: 'Radiohead' } }];
+  const group = (id: string, title: string, type = 'Album', secondary: string[] = []) => ({
+    id,
+    title,
+    'primary-type': type,
+    'secondary-types': secondary,
+    'first-release-date': '1997-05-21',
+  });
+
   it('MusicBrainz: a song is offered as the studio album it is on, each album once', () => {
-    const radiohead = [
-      { name: 'Radiohead', joinphrase: '', artist: { id: 'a', name: 'Radiohead' } },
-    ];
-    const group = (id: string, title: string, type = 'Album', secondary: string[] = []) => ({
-      id,
-      title,
-      'primary-type': type,
-      'secondary-types': secondary,
-      'first-release-date': '1997-05-21',
-    });
     const recordings = [
       {
         id: 'r1',
@@ -367,15 +371,155 @@ describe('provider search results', () => {
     ];
     const hits = normalizeMusicBrainzRecordings(recordings, 10);
     expect(hits).toHaveLength(1);
+    // The hit is the song; what adding it brings in is the album.
     expect(hits[0]).toMatchObject({
       kind: 'album',
       externalId: 'g-ok',
-      title: 'OK Computer',
+      title: 'Karma Police',
       year: 1997,
       byline: 'Radiohead',
-      overview: 'Has the song “Karma Police”',
+      overview: 'From the album “OK Computer”',
     });
     expect(normalizeMusicBrainzRecordings(recordings, 0)).toEqual([]);
+  });
+
+  it('MusicBrainz: the original comes before covers, and studio albums before the rest', () => {
+    const release = (id: string, groupId: string, title: string, secondary: string[] = []) => ({
+      id,
+      status: 'Official',
+      'release-group': group(groupId, title, 'Album', secondary),
+    });
+    const cover = {
+      id: 'r-cover',
+      title: 'Creep (cover)',
+      'artist-credit': [
+        { name: 'Some Band', joinphrase: '', artist: { id: 'b', name: 'Some Band' } },
+      ],
+      releases: [release('c1', 'g-tribute', 'A Tribute')],
+    };
+    const original = {
+      id: 'r-orig',
+      title: 'Creep',
+      'first-release-date': '1992-09-21',
+      'artist-credit': radiohead,
+      releases: [
+        release('o1', 'g-pablo', 'Pablo Honey'),
+        release('o2', 'g-best', 'Best Of', ['Compilation']),
+        release('o3', 'g-hits', 'Hits Vol. 3', ['Compilation']),
+      ],
+    };
+    const onlyCompilation = {
+      id: 'r-comp',
+      title: 'Creep (remaster)',
+      'artist-credit': radiohead,
+      releases: [
+        release('p1', 'g-1', 'Hits One', ['Compilation']),
+        release('p2', 'g-2', 'Hits Two', ['Compilation']),
+        release('p3', 'g-3', 'Hits Three', ['Compilation']),
+        release('p4', 'g-4', 'Hits Four', ['Compilation']),
+      ],
+    };
+    // MusicBrainz sent the cover first; the original has three releases to the cover's one.
+    const hits = normalizeMusicBrainzRecordings([cover, onlyCompilation, original], 10);
+    expect(hits.map((hit) => [hit.title, hit.externalId])).toEqual([
+      ['Creep', 'g-pablo'],
+      ['Creep (cover)', 'g-tribute'],
+      ['Creep (remaster)', 'g-1'],
+    ]);
+    // The song's year is when the recording first came out, not when the album was reissued.
+    expect(hits[0]!.year).toBe(1992);
+  });
+
+  it('MusicBrainz: an artist reads as a discography, studio albums first, oldest first', () => {
+    const album = (id: string, title: string, date: string | undefined, secondary: string[] = []) =>
+      ({
+        id,
+        title,
+        'primary-type': 'Album',
+        'secondary-types': secondary,
+        'first-release-date': date,
+        'artist-credit': radiohead,
+      }) as MbReleaseGroup;
+    const hits = normalizeMusicBrainzArtistAlbums(
+      [
+        album('g-kid', 'Kid A', '2000-10-02'),
+        album('g-best', 'The Best Of', '2008', ['Compilation']),
+        album('g-undated', 'Unplaced', undefined),
+        album('g-ok', 'OK Computer', '1997-05-21'),
+        album('g-pablo', 'Pablo Honey', '1993-02-22'),
+        { id: 'g-single', title: 'A Single', 'primary-type': 'Single' } as MbReleaseGroup,
+      ],
+      4,
+    );
+    expect(hits.map((hit) => hit.title)).toEqual([
+      'Pablo Honey',
+      'OK Computer',
+      'Kid A',
+      'Unplaced',
+    ]);
+    expect(hits[0]).toMatchObject({ kind: 'album', byline: 'Radiohead', year: 1993 });
+  });
+
+  it('MusicBrainz: a name becomes a query where every word is in the title or the artist', () => {
+    expect(songQuery(['karma', 'police', 'radiohead'])).toBe(
+      '(recording:karma OR artist:karma) AND (recording:police OR artist:police) AND (recording:radiohead OR artist:radiohead) AND status:official AND primarytype:album',
+    );
+    expect(artistQuery(['the', 'smiths'])).toMatch(
+      /^artist:\(the AND smiths\) AND primarytype:album AND NOT secondarytype:\(live OR /,
+    );
+  });
+
+  it('MusicBrainz: songs and artists are asked for by name, with words that cannot be operators', async () => {
+    const getJson = vi.fn(async (path: string) =>
+      path.endsWith('/recording')
+        ? {
+            recordings: [
+              {
+                id: 'r1',
+                title: 'Karma Police',
+                'artist-credit': radiohead,
+                releases: [
+                  { id: 'x', status: 'Official', 'release-group': group('g-ok', 'OK Computer') },
+                ],
+              },
+            ],
+          }
+        : { 'release-groups': [{ ...group('g-ok', 'OK Computer'), 'artist-credit': radiohead }] },
+    );
+    const provider = new MusicBrainzProvider({ getJson } as unknown as ProviderHttpClient);
+
+    const songs = await provider.searchSongs('Karma AND Police!', 5);
+    expect(songs.map((hit) => hit.title)).toEqual(['Karma Police']);
+    expect(getJson).toHaveBeenLastCalledWith('/ws/2/recording', {
+      query: expect.stringContaining('(recording:and OR artist:and)'),
+      limit: '100',
+      fmt: 'json',
+    });
+
+    const albums = await provider.searchArtists('radiohead', 5);
+    expect(albums.map((hit) => hit.title)).toEqual(['OK Computer']);
+    expect(getJson).toHaveBeenLastCalledWith('/ws/2/release-group', {
+      query: expect.stringMatching(/^artist:\(radiohead\) AND /),
+      limit: '50',
+      fmt: 'json',
+    });
+
+    // Nothing to ask about, nothing asked.
+    getJson.mockClear();
+    expect(await provider.searchSongs('  !! ', 5)).toEqual([]);
+    expect(await provider.searchArtists('', 5)).toEqual([]);
+    expect(getJson).not.toHaveBeenCalled();
+  });
+
+  it('MusicBrainz: an album title is looked up on its own, not mixed with songs', async () => {
+    const getJson = vi.fn(async () => ({
+      'release-groups': [{ ...group('g-ok', 'OK Computer'), 'artist-credit': radiohead }],
+    }));
+    const provider = new MusicBrainzProvider({ getJson } as unknown as ProviderHttpClient);
+    expect((await provider.search('album', 'ok computer', 5)).map((hit) => hit.title)).toEqual([
+      'OK Computer',
+    ]);
+    expect(getJson).toHaveBeenCalledTimes(1);
   });
 
   it('the offline catalog finds titles by every word, ignoring accents and case', async () => {

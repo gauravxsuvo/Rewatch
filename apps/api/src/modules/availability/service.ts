@@ -4,6 +4,7 @@ import { badRequest, notFound } from '../../lib/errors';
 import type { ProviderRegistry } from '../catalog-import/registry';
 import type { StreamingLink, WatchProviders } from '../catalog-import/types';
 import { platformsFor } from './platforms';
+import { watchLink } from './watch-links';
 import type { MusicLinkResolver, MusicLinks } from './music-links';
 import { availabilityRepository as repo } from './repository';
 
@@ -18,7 +19,6 @@ const FAILED_TTL_MS = 10 * 60_000;
 const TMDB_LOGO_BASE = 'https://image.tmdb.org/t/p/w92';
 /** The offer types in the order a viewer wants them: what is already paid for, then free, then to pay. */
 const OFFER_ORDER: readonly OfferType[] = ['stream', 'free', 'rent', 'buy'];
-const JUSTWATCH = { name: 'JustWatch', url: 'https://www.justwatch.com' } as const;
 
 /** What the sources are asked, behind one interface so tests (and a source that is off) stand in. */
 export interface AvailabilitySources {
@@ -58,14 +58,17 @@ const empty = (mode: Availability['mode']): Availability => ({
   offers: [],
   link: null,
   platforms: [],
-  credit: null,
   checkedAt: null,
 });
 
 const logo = (path: string | null) => (path ? `${TMDB_LOGO_BASE}${path}` : null);
 
 /** One country's offers from the source's answer, in the order a viewer wants them. */
-function fromCountries(countries: WatchProviders, requested: string | undefined): Availability {
+function fromCountries(
+  countries: WatchProviders,
+  requested: string | undefined,
+  work: { title: string; year: number | null },
+): Availability {
   const known = Object.keys(countries).sort();
   const country = requested ?? (countries.US ? 'US' : (known[0] ?? null));
   const here = country ? countries[country] : undefined;
@@ -79,7 +82,9 @@ function fromCountries(countries: WatchProviders, requested: string | undefined)
                   id: provider.id,
                   name: provider.name,
                   logoUrl: logo(provider.logoPath),
-                  url: null,
+                  // The service itself (its search for the title where it takes one), never the
+                  // source's own page: a service this does not know has no link.
+                  url: watchLink(provider.name, work.title, work.year, country),
                 })),
               },
             ]
@@ -92,7 +97,6 @@ function fromCountries(countries: WatchProviders, requested: string | undefined)
     countries: known,
     offers,
     link: here?.link ?? null,
-    credit: known.length > 0 ? { ...JUSTWATCH } : null,
   };
 }
 
@@ -155,6 +159,7 @@ export function createAvailabilityService({
     ids: Array<{ namespace: string; id: string }>,
     kind: 'film' | 'series',
     country: string | undefined,
+    work: { title: string; year: number | null },
   ): Promise<Availability> {
     const tmdb = ids.find((ref) => ref.namespace === (kind === 'film' ? 'tmdb:movie' : 'tmdb:tv'));
     const anilist = ids.find((ref) => ref.namespace === 'anilist');
@@ -169,7 +174,10 @@ export function createAvailabilityService({
         { kind: 'watch', countries: {} },
       );
       const countries = payload.kind === 'watch' ? payload.countries : {};
-      return { ...fromCountries(countries, country), checkedAt: checkedAt?.toISOString() ?? null };
+      return {
+        ...fromCountries(countries, country, work),
+        checkedAt: checkedAt?.toISOString() ?? null,
+      };
     }
     if (anilist && askAnilist) {
       const { payload, checkedAt } = await answer(
@@ -248,7 +256,10 @@ export function createAvailabilityService({
           const root = rootId === target.id ? target : await repo.target(db, rootId);
           if (!root || root.isAdult) throw notFound('No such media');
           if (root.kind !== 'film' && root.kind !== 'series') return empty('watch');
-          return watch(root.id, await repo.externalIds(db, root.id), root.kind, country);
+          return watch(root.id, await repo.externalIds(db, root.id), root.kind, country, {
+            title: root.title,
+            year: root.releaseYear,
+          });
         }
         case 'album':
         case 'track':

@@ -72,7 +72,7 @@ export const authTokenSchema = z
  * up (a date). Bump it with a material change to either; `users.terms_version` records
  * which one each person agreed to.
  */
-export const TERMS_VERSION = '2026-10-04';
+export const TERMS_VERSION = '2026-10-07';
 
 /** Youngest age allowed to hold an account (stated in the Terms, confirmed at signup). */
 export const MINIMUM_AGE = 16;
