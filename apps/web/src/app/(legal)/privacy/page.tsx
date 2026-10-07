@@ -130,9 +130,13 @@ export default function PrivacyPage() {
             <strong className="text-fg">Zoho Mail</strong> delivers the emails we send.
           </li>
           <li>
-            <strong className="text-fg">Public film, series and music databases</strong> supply
-            information about works. When you search for a title that we do not have, or import a
-            file of your own, we ask them for it; we send the title, year or id, not who you are.
+            <strong className="text-fg">Public film, series and music databases</strong> (TMDB,
+            AniList, MusicBrainz, the Cover Art Archive, Apple Music, Deezer, and JustWatch through
+            TMDB) supply information about works. When you search for a title that we do not have,
+            or import a file of your own, we ask them for it; we send the title, year or id, not who
+            you are. Our servers fetch covers and logos and show them from our own address, so these
+            services do not see your IP address or browser. A link to watch or listen opens the
+            service&apos;s own site, which then sees you as any site does.
           </li>
         </List>
         <p>

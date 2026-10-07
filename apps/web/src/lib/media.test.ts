@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  artworkRetries,
   countryName,
   fileSrc,
   formatDuration,
@@ -10,6 +11,30 @@ import {
   personHref,
   relationLabel,
 } from './media';
+
+describe('artworkRetries', () => {
+  it('asks again for album covers, which come through slow redirects', () => {
+    expect(
+      artworkRetries(
+        'https://coverartarchive.org/release-group/f81500a3-d01a-30e7-8ec9-75f672e9a775/front-500',
+      ),
+    ).toBe(2);
+    expect(artworkRetries('https://archive.org/download/mbid-1/mbid-1-2_thumb500.jpg')).toBe(2);
+    expect(artworkRetries('https://ia800000.us.archive.org/1/items/mbid-1/a.jpg')).toBe(2);
+  });
+
+  it('does not ask again for a fast source, a relative address or nonsense', () => {
+    expect(artworkRetries('https://image.tmdb.org/t/p/w500/poster.jpg')).toBe(0);
+    expect(artworkRetries('https://s4.anilist.co/file/cover.jpg')).toBe(0);
+    expect(artworkRetries('/api/v1/files/avatars/a.webp')).toBe(0);
+    expect(artworkRetries('not an address')).toBe(0);
+  });
+
+  it('does not take a look-alike host for the real one', () => {
+    expect(artworkRetries('https://notarchive.org/a.jpg')).toBe(0);
+    expect(artworkRetries('https://coverartarchive.org.example.com/a.jpg')).toBe(0);
+  });
+});
 
 describe('fileSrc', () => {
   const key = 'avatars/00000000-0000-4000-8000-000000000000.webp';

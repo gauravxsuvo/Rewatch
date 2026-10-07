@@ -1,6 +1,8 @@
 import type {
   CatalogRequest,
+  LookupScope,
   PersonSummary,
+  ProviderCandidate,
   SearchType,
   SluggedKind,
   UserSummary,
@@ -79,6 +81,67 @@ export function searchHref(
   for (const [key, value] of Object.entries(factParams(options))) query.set(key, value);
   if (options.cursor) query.set('cursor', options.cursor);
   return `/search?${query}`;
+}
+
+// ── The wider catalog ───────────────────────────────────────────────────────
+
+/** What the wider catalog can be asked for: everything at once, a kind of work, songs or artists. */
+export type LookupChoice = LookupScope | 'all';
+
+export const LOOKUP_CHIPS: ReadonlyArray<{ scope: LookupChoice; label: string }> = [
+  { scope: 'all', label: 'Everything' },
+  { scope: 'film', label: 'Films' },
+  { scope: 'series', label: 'Series & anime' },
+  { scope: 'album', label: 'Albums' },
+  { scope: 'song', label: 'Songs' },
+  { scope: 'artist', label: 'Artists' },
+];
+
+/** The groups of a list that holds everything, in the order they are shown. */
+export const CANDIDATE_GROUPS: readonly LookupScope[] = [
+  'film',
+  'series',
+  'album',
+  'song',
+  'artist',
+];
+
+export const CANDIDATE_GROUP_LABEL: Record<LookupScope, string> = {
+  film: 'Films',
+  series: 'Series & anime',
+  album: 'Albums',
+  song: 'Songs',
+  artist: 'Albums by artists',
+};
+
+/**
+ * Where a candidate is listed. A song and an artist's record are both albums once added, so how it
+ * was found tells them apart from an album found by its title.
+ */
+export function candidateGroup(candidate: Pick<ProviderCandidate, 'kind' | 'match'>): LookupScope {
+  if (candidate.match === 'song') return 'song';
+  if (candidate.match === 'artist') return 'artist';
+  return candidate.kind;
+}
+
+/** What the panel says about adding, where a song or an artist's record is not what it seems. */
+export function lookupHint(scope: LookupChoice): string {
+  if (scope === 'song') {
+    return 'A song comes with its album, which opens once it is added. Put the artist in your search to find the right one.';
+  }
+  if (scope === 'artist')
+    return 'The albums of artists with this name. Add one and it opens as soon as it is ready.';
+  return 'Add a title to Rewatch and it opens as soon as it is ready.';
+}
+
+/** The scope the wider catalog starts on, from the tab of the search page and the kind chosen on it. */
+export function startingScope(
+  tab: SearchTab,
+  kind: SluggedKind | undefined,
+): LookupScope | undefined {
+  if (tab === 'songs') return 'song';
+  if (tab === 'artists') return 'artist';
+  return kind === 'film' || kind === 'series' || kind === 'album' ? kind : undefined;
 }
 
 // ── Pages found only by searching ───────────────────────────────────────────

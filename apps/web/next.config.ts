@@ -79,6 +79,9 @@ const nextConfig: NextConfig = {
   // Development only: the route badge would sit on top of the side navigation's More button.
   devIndicators: { position: 'bottom-right' },
   images: {
+    // A cover is fetched from its source once per size and kept for a week, not four hours: album
+    // covers come through slow redirects (see `artworkRetries`), and a picture hardly ever changes.
+    minimumCacheTTL: 7 * 24 * 60 * 60,
     // Artwork from catalog providers (TMDB, AniList, Cover Art Archive → archive.org).
     remotePatterns: [
       { protocol: 'https', hostname: 'image.tmdb.org', pathname: '/t/p/**' },

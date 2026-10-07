@@ -33,4 +33,4 @@ export const LEGAL_PAGES = [
 ] as const;
 
 /** When the legal pages were last changed in substance (`TERMS_VERSION` in the contracts). */
-export const LEGAL_UPDATED = 'October 4, 2026';
+export const LEGAL_UPDATED = 'October 7, 2026';

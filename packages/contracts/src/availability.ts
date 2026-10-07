@@ -43,8 +43,6 @@ export const availabilitySchema = z.object({
   /** A page with every offer for the country, when the source has one. */
   link: z.string().nullable(),
   platforms: z.array(platformSchema),
-  /** Who the offers come from, where their terms ask for it to be shown. */
-  credit: z.object({ name: z.string(), url: z.string() }).nullable(),
   /** When the source was last asked. */
   checkedAt: z.iso.datetime().nullable(),
 });

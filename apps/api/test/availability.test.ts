@@ -94,7 +94,9 @@ describe('where to watch', () => {
       { id: '2', name: 'Flix', logoUrl: 'https://image.tmdb.org/t/p/w92/Flix.jpg', url: null },
     ]);
     expect(result.link).toBe('https://example.test/watch/us');
-    expect(result.credit).toEqual({ name: 'JustWatch', url: 'https://www.justwatch.com' });
+    // No data source is named in what the site shows (the policy pages say where it comes from).
+    expect(JSON.stringify(result)).not.toMatch(/justwatch/i);
+    expect(result).not.toHaveProperty('credit');
     expect(result.platforms).toEqual([]);
     expect(result.checkedAt).toBeTruthy();
   });
@@ -109,6 +111,37 @@ describe('where to watch', () => {
     expect(none.country).toBe('FR');
     expect(none.offers).toEqual([]);
     expect(none.countries).toEqual(['GB', 'IN', 'US']);
+  });
+
+  it('leads each service to the service itself, never to the source`s own page', async () => {
+    const id = await works.film({ title: 'Dune: Part Two', releaseYear: 2024 });
+    await sql(`INSERT INTO external_ids (media_id, namespace, external_id) VALUES ($1, $2, $3)`, [
+      id,
+      'tmdb:movie',
+      tmdbId(),
+    ]);
+    watchProviders.mockResolvedValue({
+      AU: offers({
+        link: 'https://example.test/watch/au',
+        stream: [provider(8, 'Netflix'), provider(134, 'Foxtel Now'), provider(9999, 'Some Local')],
+        rent: [provider(2, 'Apple TV Store'), provider(1825, 'HBO Max Amazon Channel')],
+      }),
+    });
+    const result = await get(id, '?country=AU');
+    const byName = Object.fromEntries(
+      result.offers.flatMap((group) => group.providers).map((entry) => [entry.name, entry.url]),
+    );
+    expect(byName).toEqual({
+      // Its own search for the title, its front page, or nothing: a service we do not know.
+      Netflix: 'https://www.netflix.com/search?q=Dune%3A%20Part%20Two',
+      'Foxtel Now': 'https://www.foxtel.com.au',
+      'Some Local': null,
+      'Apple TV Store': 'https://tv.apple.com/au/search?term=Dune%3A%20Part%20Two',
+      'HBO Max Amazon Channel': 'https://www.primevideo.com/search?phrase=Dune%3A%20Part%20Two',
+    });
+    expect(JSON.stringify(result.offers)).not.toContain('example.test');
+    // The page with every offer stays what it is, for the link that says so.
+    expect(result.link).toBe('https://example.test/watch/au');
   });
 
   it('chooses the United States, else the first country, when none is asked for', async () => {
@@ -150,7 +183,7 @@ describe('where to watch', () => {
     const { id } = await filmOf();
     watchProviders.mockRejectedValue(new Error('down'));
     const result = await get(id);
-    expect(result).toMatchObject({ mode: 'watch', offers: [], countries: [], credit: null });
+    expect(result).toMatchObject({ mode: 'watch', offers: [], countries: [] });
     await get(id);
     expect(watchProviders).toHaveBeenCalledTimes(1);
   });
@@ -182,7 +215,6 @@ describe('where to watch', () => {
     const result = await get(id);
     expect(streamingLinks).toHaveBeenCalledWith('777');
     expect(result.country).toBeNull();
-    expect(result.credit).toBeNull();
     expect(result.offers).toEqual([
       {
         type: 'stream',
@@ -290,7 +322,6 @@ describe('where to listen', () => {
       'https://tidal.com/search?q=Test%20Artist%20Test%20Album',
     );
     expect(result.link).toBe('https://song.link/a/1');
-    expect(result.credit).toBeNull();
     // Kept for two weeks.
     await get(made.album);
     expect(links).toHaveBeenCalledTimes(1);

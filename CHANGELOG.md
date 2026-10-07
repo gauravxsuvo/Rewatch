@@ -6,6 +6,48 @@ All notable changes to Rewatch are written down here, newest first. The format f
 the last one, and a change that breaks something the first. How a release is cut is in
 [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
+## [1.4.0] - 2026-10-07
+
+Look for songs and artists beyond Rewatch, pick any country for where to watch, and send people to
+the real service. Album covers load more reliably.
+
+### Added
+
+- **Songs and artists in the wider catalog.** The panel on Search that looks beyond Rewatch has
+  Songs and Artists next to Films, Series & anime and Albums. A song is found by its title or its
+  artist, and adding it adds its album. An artist's name lists their albums, studio albums first,
+  oldest first. Put the artist in a song search ("karma police radiohead") to find the right one:
+  the source does not say which recording of a famous title is the famous one.
+- **Every country for where to watch, with a search.** The country list has every country, the ones
+  where the title is on offer come first, and a search box finds a country by its name, by what
+  people call it ("UK", "Holland", "Ivory Coast") or by its code. Arrow keys, Enter and Escape work
+  from the box. A country with no offers says how many countries the title is on offer in.
+- **A mark for each music service.** The where-to-listen buttons show a small mark beside the name
+  of each service.
+
+### Changed
+
+- **A streaming service opens on the service.** A chip in where to watch used to open the data
+  provider's page for the whole title. It now opens the service itself, at a search for the title
+  where the service has one (Netflix, Prime Video, Hulu, YouTube, Apple TV, Google Play and a few
+  more) and at its front page otherwise. A service we do not know is shown without a link.
+- **No data source is named on the site.** The "Streaming data from" line under where to watch is
+  gone. The Terms and the Privacy Policy now say where the information comes from, and their date
+  is October 7, 2026.
+- Albums found by title no longer have songs mixed in. Songs have their own tab.
+
+### Fixed
+
+- **Album covers that never showed.** Covers come through slow redirects, and one slow first look
+  left the lettered cover in place for good. A cover is now asked for again, the lettered cover
+  shows while it waits, and the picture fades in. An album with no cover on file ends on the
+  lettered cover, with no broken image on the way.
+
+### Upgrading
+
+- No migration and nothing to set. Pictures the site has already fetched are kept for a week
+  instead of four hours.
+
 ## [1.3.0] - 2026-10-07
 
 Filter by language, age rating and explicit lyrics, see where a film or an album can be watched or

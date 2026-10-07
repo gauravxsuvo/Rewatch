@@ -2,6 +2,7 @@ import type {
   CatalogLookup,
   CatalogRequest,
   ImportableKind,
+  LookupScope,
   SearchResult,
   SearchType,
 } from '@rewatch/contracts';
@@ -19,8 +20,8 @@ export const searchApi = {
     return apiClient<SearchResult>(`/search?${query}`, { signal });
   },
 
-  /** What the wider catalog has under a name: one kind, or `all` of them in one request. */
-  lookup: (q: string, kind: ImportableKind | 'all', signal?: AbortSignal): Promise<CatalogLookup> =>
+  /** What the wider catalog has under a name: one scope (a kind, songs, artists), or `all` of them in one request. */
+  lookup: (q: string, kind: LookupScope | 'all', signal?: AbortSignal): Promise<CatalogLookup> =>
     apiClient<CatalogLookup>(`/catalog/lookup?${new URLSearchParams({ q, kind })}`, { signal }),
 
   /** Asks for a work from another source to be added. */

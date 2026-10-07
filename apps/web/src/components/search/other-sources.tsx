@@ -1,6 +1,6 @@
 'use client';
 
-import type { ImportableKind, ProviderCandidate } from '@rewatch/contracts';
+import type { LookupScope, ProviderCandidate } from '@rewatch/contracts';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -11,29 +11,19 @@ import { NextArrow } from '@/components/ui/icons';
 import { RowsSkeleton } from '@/components/ui/page-skeletons';
 import { cn } from '@/lib/cn';
 import { mediaHref } from '@/lib/media';
-import { requestMessage } from '@/lib/search';
+import {
+  CANDIDATE_GROUP_LABEL,
+  CANDIDATE_GROUPS,
+  candidateGroup,
+  LOOKUP_CHIPS,
+  lookupHint,
+  requestMessage,
+  type LookupChoice,
+} from '@/lib/search';
 import { searchApi } from './api';
 
-/** What to look for: one kind of work, or all of them at once. */
-type Scope = ImportableKind | 'all';
-
-const SCOPES: Array<{ scope: Scope; label: string }> = [
-  { scope: 'all', label: 'Everything' },
-  { scope: 'film', label: 'Films' },
-  { scope: 'series', label: 'Series & anime' },
-  { scope: 'album', label: 'Albums' },
-];
-
-const KINDS: ImportableKind[] = ['film', 'series', 'album'];
-
-const GROUP_LABEL: Record<ImportableKind, string> = {
-  film: 'Films',
-  series: 'Series & anime',
-  album: 'Albums',
-};
-
-/** With every kind at once, each gets this many rows (pick a kind to see them all). */
-const PER_KIND_WHEN_ALL = 5;
+/** With everything at once, each group gets this many rows (pick one to see them all). */
+const PER_GROUP_WHEN_ALL = 5;
 
 type Progress =
   | { state: 'asking' }
@@ -45,34 +35,35 @@ const POLL_EVERY_MS = 1500;
 const now = () => Date.now();
 const GIVE_UP_AFTER_MS = 90_000;
 
+// A song is added with its album, so several songs can share one id: the title tells them apart.
 const keyOf = (candidate: ProviderCandidate) =>
-  `${candidate.provider}:${candidate.kind}:${candidate.externalId}`;
+  `${candidate.provider}:${candidate.kind}:${candidate.externalId}:${candidate.match}:${candidate.match === 'song' ? candidate.title : ''}`;
 
 type Outcome =
-  | { q: string; scope: Scope; items: ProviderCandidate[]; unavailable: string[] }
-  | { q: string; scope: Scope; error: string };
+  | { q: string; scope: LookupChoice; items: ProviderCandidate[]; unavailable: string[] }
+  | { q: string; scope: LookupChoice; error: string };
 
 /**
  * "Not here? Look in the wider catalog." Searches the outside film, series and music
- * databases, shows what they have, and adds a pick to Rewatch, opening it as soon as the
- * import is done. It starts by itself when the catalog had little to show for the search
- * (`auto`) and otherwise waits to be asked, because every search spends their quota. Needs an
- * account.
+ * databases (works, songs, artists), shows what they have, and adds a pick to Rewatch, opening
+ * it as soon as the import is done. It starts by itself when the catalog had little to show for
+ * the search (`auto`) and otherwise waits to be asked, because every search spends their quota.
+ * Needs an account.
  */
 export function OtherSources({
   q,
   signedIn,
-  initialKind,
+  initialScope,
   auto,
 }: {
   q: string;
   signedIn: boolean;
-  initialKind?: ImportableKind;
+  initialScope?: LookupScope;
   auto: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(auto && signedIn);
-  const [scope, setScope] = useState<Scope>(initialKind ?? 'all');
+  const [scope, setScope] = useState<LookupChoice>(initialScope ?? 'all');
   // What the sources answered for a query and scope (or why they could not), kept with the
   // question, so a new question is "looking" until its answer arrives.
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -189,14 +180,15 @@ export function OtherSources({
   const error = answered && 'error' in answered ? answered.error : null;
   const searching = answered === null;
 
-  const groups = KINDS.map((kind) => {
-    const ofKind = (items ?? []).filter((candidate) => candidate.kind === kind);
-    return { kind, items: scope === 'all' ? ofKind.slice(0, PER_KIND_WHEN_ALL) : ofKind };
-  }).filter((group) => group.items.length > 0);
+  const groups = CANDIDATE_GROUPS.map((group) => {
+    const inGroup = (items ?? []).filter((candidate) => candidateGroup(candidate) === group);
+    return { group, items: scope === 'all' ? inGroup.slice(0, PER_GROUP_WHEN_ALL) : inGroup };
+  }).filter((entry) => entry.items.length > 0);
 
   function row(candidate: ProviderCandidate) {
     const key = keyOf(candidate);
     const state = progress[key];
+    const isSong = candidate.match === 'song';
     return (
       <li key={key} className="flex items-center gap-4 py-3">
         <div className="w-12 shrink-0">
@@ -229,7 +221,7 @@ export function OtherSources({
         <div className="shrink-0 text-right">
           {candidate.inCatalog ? (
             <ButtonLink href={mediaHref(candidate.inCatalog)} variant="ghost" size="sm">
-              Open
+              {isSong ? 'Open album' : 'Open'}
             </ButtonLink>
           ) : state?.state === 'ready' ? (
             <Link
@@ -247,7 +239,11 @@ export function OtherSources({
               variant="secondary"
               size="sm"
               onClick={() => void add(candidate)}
-              aria-label={`Add ${candidate.title} to Rewatch and open it`}
+              aria-label={
+                isSong
+                  ? `Add ${candidate.title} to Rewatch with its album and open it`
+                  : `Add ${candidate.title} to Rewatch and open it`
+              }
             >
               Add and open
             </Button>
@@ -267,12 +263,10 @@ export function OtherSources({
           <h2 className="font-display text-xl">
             {auto ? 'More from the wider catalog' : 'In the wider catalog'}
           </h2>
-          <p className="mt-1 text-sm text-muted">
-            Add a title to Rewatch and it opens as soon as it is ready.
-          </p>
+          <p className="mt-1 text-sm text-muted">{lookupHint(scope)}</p>
         </div>
         <div role="group" aria-label="Kind" className="flex flex-wrap gap-2">
-          {SCOPES.map((option) => (
+          {LOOKUP_CHIPS.map((option) => (
             <button
               key={option.scope}
               type="button"
@@ -317,14 +311,14 @@ export function OtherSources({
         </p>
       ) : null}
 
-      {groups.map((group) => (
-        <div key={group.kind} className="mt-4">
+      {groups.map((entry) => (
+        <div key={entry.group} className="mt-4">
           {scope === 'all' ? (
             <h3 className="text-xs font-medium uppercase tracking-wide text-subtle">
-              {GROUP_LABEL[group.kind]}
+              {CANDIDATE_GROUP_LABEL[entry.group]}
             </h3>
           ) : null}
-          <ul className="divide-y divide-line">{group.items.map(row)}</ul>
+          <ul className="divide-y divide-line">{entry.items.map(row)}</ul>
         </div>
       ))}
     </section>

@@ -2,12 +2,13 @@ import {
   CATALOG_REQUESTS_OPEN_MAX,
   CATALOG_REQUESTS_PER_HOUR,
   CatalogRequestErrorCode,
-  IMPORTABLE_KINDS,
+  LOOKUP_SCOPES,
   type CatalogImportBody,
   type CatalogLookup,
   type CatalogProvider,
   type CatalogRequest,
   type ImportableKind,
+  type LookupScope,
   type MediaAddress,
 } from '@rewatch/contracts';
 import type { Database } from '../../db/client';
@@ -149,14 +150,15 @@ export function createCatalogImportService({
 
     /**
      * What the enabled providers have under a name, with the works that are already
-     * in the catalog marked by their address.
+     * in the catalog marked by their address. A scope is a kind of work, songs or artists; a song
+     * or an artist's record is a candidate for the album it brings in.
      */
-    async lookup(query: { q: string; kind: ImportableKind | 'all' }): Promise<CatalogLookup> {
-      const kinds = query.kind === 'all' ? IMPORTABLE_KINDS : [query.kind];
-      const results = await Promise.all(kinds.map((kind) => lookup(kind, query.q)));
-      // With every kind at once each keeps its best few, so the answer stays short.
+    async lookup(query: { q: string; kind: LookupScope | 'all' }): Promise<CatalogLookup> {
+      const scopes = query.kind === 'all' ? LOOKUP_SCOPES : [query.kind];
+      const results = await Promise.all(scopes.map((scope) => lookup(scope, query.q)));
+      // With every scope at once each keeps its best few, so the answer stays short.
       const hits = results.flatMap((result) =>
-        kinds.length > 1 ? result.hits.slice(0, 8) : result.hits,
+        scopes.length > 1 ? result.hits.slice(0, 8) : result.hits,
       );
       const unavailable = [...new Set(results.flatMap((result) => result.unavailable))];
       const refs = hits.map((hit) => ({
@@ -173,6 +175,7 @@ export function createCatalogImportService({
           return {
             provider: hit.provider,
             kind: hit.kind,
+            match: hit.match,
             externalId: hit.externalId,
             title: hit.title,
             year: hit.year,

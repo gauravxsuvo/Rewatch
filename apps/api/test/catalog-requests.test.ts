@@ -191,6 +191,62 @@ describe('catalog lookup (other sources)', () => {
     const user = await signup(ctx().app);
     const result = await lookupOk(user, 'ok computer', 'album');
     expect(result.items.every((item) => item.kind === 'album')).toBe(true);
+    expect(result.items.every((item) => item.match === 'title')).toBe(true);
+  });
+
+  it('finds songs by their title or their artist, each offered as the album it comes with', async () => {
+    const user = await signup(ctx().app);
+    const result = await lookupOk(user, 'karma police radiohead', 'song');
+    expect(result.items).toEqual([
+      expect.objectContaining({
+        provider: 'fixture',
+        // What adding it brings in is the album.
+        kind: 'album',
+        match: 'song',
+        title: 'Karma Police',
+        byline: 'Radiohead',
+        overview: 'From the album “OK Computer”',
+        inCatalog: null,
+      }),
+    ]);
+    // A song is not found by words that are in neither its title nor its artist.
+    expect((await lookupOk(user, 'karma police zzzq', 'song')).items).toEqual([]);
+  });
+
+  it('finds the records of an artist by name, not the albums that merely share a word', async () => {
+    const user = await signup(ctx().app);
+    const result = await lookupOk(user, 'radiohead', 'artist');
+    expect(result.items.map((item) => item.title).sort()).toEqual(['In Rainbows', 'OK Computer']);
+    expect(result.items.every((item) => item.match === 'artist' && item.kind === 'album')).toBe(
+      true,
+    );
+    expect(result.items.every((item) => item.byline === 'Radiohead')).toBe(true);
+    // As a title it is no album here: the title search is for titles.
+    expect((await lookupOk(user, 'radiohead', 'album')).items).toEqual([]);
+  });
+
+  it('asks for songs and artists with everything else, and tells them apart', async () => {
+    const user = await signup(ctx().app);
+    const res = await as(user).get(`/v1/catalog/lookup?q=radiohead&kind=all`);
+    expect(res.statusCode, res.body).toBe(200);
+    const matches = res.json<CatalogLookup>().items.map((item) => item.match);
+    expect(matches).toContain('artist');
+    expect(matches).not.toContain('title');
+  });
+
+  it('adds the album when a song is asked for, and then knows the song is in the catalog', async () => {
+    const user = await signup(ctx().app);
+    const before = (await lookupOk(user, 'paranoid android radiohead', 'song')).items[0]!;
+    expect(before).toMatchObject({ title: 'Paranoid Android', inCatalog: null });
+    const res = await ask(user, {
+      provider: before.provider,
+      kind: before.kind,
+      externalId: before.externalId,
+    });
+    expect(res.statusCode, res.body).toBe(202);
+    await ctx().jobs.drain();
+    const after = (await lookupOk(user, 'paranoid android radiohead', 'song')).items[0]!;
+    expect(after.inCatalog).toMatchObject({ kind: 'album', slug: expect.any(String) });
   });
 });
 
