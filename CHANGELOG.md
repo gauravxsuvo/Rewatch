@@ -6,6 +6,12 @@ All notable changes to Rewatch are written down here, newest first. The format f
 the last one, and a change that breaks something the first. How a release is cut is in
 [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
+## [1.4.1] - 2026-10-07
+
+### Fixed
+
+- build the web app with four workers, so a busy build host does not crash it (#21) ([3f41e39](https://github.com/gauravxsuvo/Rewatch/commit/3f41e391d1d7bd641404fd9f20baea1801c8673f))
+
 ## [1.4.0] - 2026-10-07
 
 Look for songs and artists beyond Rewatch, pick any country for where to watch, and send people to
@@ -308,6 +314,7 @@ music, and to find the people who share it.
 - Rate limits are kept in memory, so the API runs as one instance for now.
 - Sign-in is by email and password only; there is no data export yet (write to support).
 
+[1.4.1]: https://github.com/gauravxsuvo/Rewatch/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/gauravxsuvo/Rewatch/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/gauravxsuvo/Rewatch/compare/v1.2.3...v1.3.0
 [1.2.3]: https://github.com/gauravxsuvo/Rewatch/compare/v1.2.2...v1.2.3
