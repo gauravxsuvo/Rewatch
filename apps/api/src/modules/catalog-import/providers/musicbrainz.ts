@@ -4,6 +4,14 @@ import type { ProviderHttpClient } from '../http';
 import { countryCodes, languageFromIso3, parseDate, positiveInt, shortText } from '../normalize';
 import type { AlbumEnricher } from './itunes';
 import {
+  looseSongQuery,
+  parseSongSearch,
+  queryWords,
+  rankSongs,
+  songQuery,
+  wordTerm,
+} from './song-search';
+import {
   ProviderError,
   type MediaProvider,
   type NormalizedCredit,
@@ -12,7 +20,7 @@ import {
   type ProviderHit,
 } from '../types';
 
-interface MbArtistCredit {
+export interface MbArtistCredit {
   name: string;
   joinphrase?: string;
   artist: {
@@ -178,27 +186,8 @@ export function normalizeMusicBrainz(
 }
 
 /** Search syntax characters are dropped, not escaped: a name is only words. */
-function luceneWords(query: string): string {
-  return query
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
-    .slice(0, 100);
-}
-
-/** A query as lower-case words (so none is read as the operators AND, OR and NOT), at most this many. */
-const MAX_WORDS = 8;
-function wordList(query: string): string[] {
-  return luceneWords(query).toLowerCase().split(' ').filter(Boolean).slice(0, MAX_WORDS);
-}
-
-/**
- * Every word is in the song's title or in the artist's name, so "karma police radiohead" finds
- * the song by the band. The status and type are the release's: a recording that only lives on
- * bootlegs and singles is not what a search for a song is after.
- */
-export function songQuery(words: string[]): string {
-  const each = words.map((word) => `(recording:${word} OR artist:${word})`);
-  return `${each.join(' AND ')} AND status:official AND primarytype:album`;
+function titleWords(query: string): string {
+  return queryWords(query, 16).map(wordTerm).join(' ');
 }
 
 /** Albums that are not the artist's records: concert recordings, remixes, demos and spoken word. */
@@ -207,7 +196,7 @@ const NOT_THEIR_RECORDS =
 
 /** The albums whose artist credit has every word. */
 export function artistQuery(words: string[]): string {
-  return `artist:(${words.join(' AND ')}) AND primarytype:album AND ${NOT_THEIR_RECORDS}`;
+  return `artist:(${words.map(wordTerm).join(' AND ')}) AND primarytype:album AND ${NOT_THEIR_RECORDS}`;
 }
 
 /**
@@ -268,66 +257,6 @@ export interface MbRecording {
   }>;
 }
 
-/**
- * The album a song is on: a studio album if it is on one, else a compilation, soundtrack or the
- * like (a live record or a single is never offered, an album is what gets added).
- */
-function albumOf(recording: MbRecording) {
-  const groups = (recording.releases ?? []).flatMap((release) =>
-    release['release-group']?.id && release['release-group']['primary-type'] === 'Album'
-      ? [{ group: release['release-group'], official: release.status === 'Official' }]
-      : [],
-  );
-  const plain = groups.filter(({ group }) => (group['secondary-types'] ?? []).length === 0);
-  const group = (plain.find((entry) => entry.official) ?? plain[0] ?? groups[0])?.group;
-  return group ? { group, studio: plain.length > 0 } : undefined;
-}
-
-/**
- * Songs found by title, each offered as the album it is on: Rewatch holds a song with its album,
- * so "Karma Police" is added by adding "OK Computer".
- *
- * MusicBrainz has hundreds of recordings under a famous title (every live take is one) and no sign
- * of which is the famous one, so they are put in order here: songs of a studio album first, then
- * the ones on the most releases (the original is on far more records than a cover is). One song per
- * album, the best placed.
- */
-export function normalizeMusicBrainzRecordings(
-  recordings: MbRecording[],
-  limit: number,
-): ProviderHit[] {
-  const ranked = recordings.flatMap((recording, order) => {
-    const album = albumOf(recording);
-    const title = shortText(recording.title);
-    return album && title
-      ? [{ recording, title, ...album, releases: recording.releases?.length ?? 0, order }]
-      : [];
-  });
-  ranked.sort(
-    (a, b) => Number(b.studio) - Number(a.studio) || b.releases - a.releases || a.order - b.order,
-  );
-  const seen = new Set<string>();
-  const hits: ProviderHit[] = [];
-  for (const { recording, title, group } of ranked) {
-    if (hits.length >= limit) break;
-    if (seen.has(group.id)) continue;
-    seen.add(group.id);
-    const names = (recording['artist-credit'] ?? []).map(
-      (credit) => `${credit.name}${credit.joinphrase ?? ''}`,
-    );
-    hits.push({
-      kind: 'album',
-      externalId: group.id,
-      title,
-      year: parseDate(recording['first-release-date'] || group['first-release-date']).year,
-      posterUrl: `https://coverartarchive.org/release-group/${group.id}/front-250`,
-      byline: shortText(names.join('').trim(), 300),
-      overview: shortText(`From the album “${group.title}”`, 200),
-    });
-  }
-  return hits;
-}
-
 const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export class MusicBrainzProvider implements MediaProvider {
@@ -344,7 +273,7 @@ export class MusicBrainzProvider implements MediaProvider {
     if (kind !== 'album') {
       throw new ProviderError(this.id, 'unsupported', `cannot search for ${kind}`);
     }
-    const words = luceneWords(query);
+    const words = titleWords(query);
     if (!words) return [];
     const response = await this.http.getJson<{ 'release-groups'?: MbReleaseGroup[] }>(
       '/ws/2/release-group',
@@ -357,19 +286,35 @@ export class MusicBrainzProvider implements MediaProvider {
     return normalizeMusicBrainzSearch(response['release-groups'] ?? [], limit);
   }
 
+  /**
+   * Songs by what was typed, each as the record it is on (Rewatch holds a song with its record,
+   * so "Karma Police" is added by adding "OK Computer"). The exact question comes first. A looser
+   * one (for a typo, a half-typed word, the record's title or one word too many) is asked only
+   * when the exact one found nothing that is the song as typed, and its answers join the first.
+   */
   async searchSongs(query: string, limit: number): Promise<ProviderHit[]> {
-    const words = wordList(query);
-    if (words.length === 0) return [];
-    const response = await this.http.getJson<{ recordings?: MbRecording[] }>('/ws/2/recording', {
-      query: songQuery(words),
-      limit: '100',
-      fmt: 'json',
-    });
-    return normalizeMusicBrainzRecordings(response.recordings ?? [], limit);
+    const search = parseSongSearch(query);
+    if (search.required.length === 0) return [];
+    const ask = async (text: string) =>
+      (
+        await this.http.getJson<{ recordings?: MbRecording[] }>('/ws/2/recording', {
+          query: text,
+          limit: '100',
+          fmt: 'json',
+        })
+      ).recordings ?? [];
+    const boost = [...search.soft, ...search.joining];
+    const exact = await ask(songQuery(search.required, boost));
+    const first = rankSongs(exact, search, limit);
+    if (first.clean) return first.hits;
+    const wider = await ask(looseSongQuery(search.required, boost));
+    const known = new Set(exact.map((recording) => recording.id));
+    const all = [...exact, ...wider.filter((recording) => !known.has(recording.id))];
+    return rankSongs(all, search, limit, true).hits;
   }
 
   async searchArtists(query: string, limit: number): Promise<ProviderHit[]> {
-    const words = wordList(query);
+    const words = queryWords(query);
     if (words.length === 0) return [];
     const response = await this.http.getJson<{ 'release-groups'?: MbReleaseGroup[] }>(
       '/ws/2/release-group',

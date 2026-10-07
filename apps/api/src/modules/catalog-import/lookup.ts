@@ -74,8 +74,9 @@ export function createProviderLookup(providers: ProviderRegistry, options: Looku
       const search = providers.has(id) ? searchFor(scope, providers.get(id)!) : null;
       return search ? [{ id, search }] : [];
     });
-    // An artist's records are the answer, so they get the whole list; the rest keep a few each.
-    const perProvider = scope === 'artist' ? TOTAL : PER_PROVIDER;
+    // An artist's records are the answer, and a song is one of many with the same title, so
+    // both get the whole list; the rest keep a few each.
+    const perProvider = scope === 'artist' || scope === 'song' ? TOTAL : PER_PROVIDER;
     const answers = await Promise.all(
       sources.map(async ({ id, search }) => {
         try {
