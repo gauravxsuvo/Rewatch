@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalHostRedirects, HTTP_VISITOR, httpsRedirects } from '../next.config';
+import nextConfig, {
+  BUILD_WORKERS,
+  canonicalHostRedirects,
+  HTTP_VISITOR,
+  httpsRedirects,
+} from '../next.config';
 
 /** Next matches a header condition's value as a pattern over the whole header. */
 const matches = (header: string) => new RegExp(`^(?:${HTTP_VISITOR})$`).test(header);
@@ -40,5 +45,14 @@ describe('one canonical host', () => {
 
   it('leaves a site that is itself on www alone', () => {
     expect(canonicalHostRedirects(new URL('https://www.rewatch.cc'))).toEqual([]);
+  });
+});
+
+describe('building on a shared host', () => {
+  it('collects page data with a few workers, not one per CPU', () => {
+    // Left at Next's default a 16-core build host ran 15 workers and one crashed (SIGSEGV).
+    expect(BUILD_WORKERS).toBeGreaterThanOrEqual(2);
+    expect(BUILD_WORKERS).toBeLessThanOrEqual(4);
+    expect(nextConfig.experimental?.cpus).toBe(BUILD_WORKERS);
   });
 });

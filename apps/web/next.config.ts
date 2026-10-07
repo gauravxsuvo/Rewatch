@@ -60,6 +60,14 @@ export function canonicalHostRedirects(site: URL): Redirect[] {
   ];
 }
 
+/**
+ * How many workers `next build` uses to collect page data. Left alone it is one per CPU less one,
+ * and every worker loads every route, so on a many-core build host that is shared with other builds
+ * and running containers (15 workers on Portways) the peak memory crashed one with SIGSEGV on the
+ * first deploy of 1.4.0, while the same image built cleanly elsewhere. Four is plenty for this site.
+ */
+export const BUILD_WORKERS = 4;
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -72,6 +80,7 @@ const nextConfig: NextConfig = {
     '/share/**': ['./assets/fonts/*.woff'],
     '/og/**': ['./assets/fonts/*.woff'],
   },
+  experimental: { cpus: BUILD_WORKERS },
   // Workspace packages ship TypeScript source.
   transpilePackages: ['@rewatch/contracts'],
   // Shown in the footer; the version this build was cut as.
