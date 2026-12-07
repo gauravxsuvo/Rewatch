@@ -13,20 +13,20 @@
   "dependencies": {
     "@rewatch/contracts": "*",
     "fflate": "^0.8.3",
-    "lucide-react": "^1.52.0",
-    "next": "^16.3.8",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
+    "lucide-react": "^1.87.0",
+    "next": "^16.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
-    "sharp": "^0.35.5",
-    "zod": "^4.6.5"
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.3.3",
-    "@types/node": "^24.19.1",
-    "@types/react": "^19.3.0",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "tailwindcss": "^4.3.3",
-    "vitest": "^5.0.3"
+    "vitest": "^5.1.2"
   }
 }
